@@ -813,6 +813,79 @@ namespace Apexility
         }
     }
 
+    public class RoundedButton : Control
+    {
+        public Color FillColor { get; set; }
+        public Color FillColor2 { get; set; }
+        public Color HoverColor { get; set; }
+        public Color BorderColor { get; set; }
+        public int CornerRadius { get; set; }
+        private bool _hover;
+        private bool _down;
+
+        public RoundedButton()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            Cursor = Cursors.Hand;
+            CornerRadius = 10;
+            FillColor = Color.FromArgb(30, 35, 46);
+            FillColor2 = Color.Empty;
+            HoverColor = Color.FromArgb(40, 46, 60);
+            BorderColor = Color.FromArgb(56, 64, 80);
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _hover = false; _down = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { _down = true; Invalidate(); } base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { _down = false; Invalidate(); base.OnMouseUp(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+            var rect = new Rectangle(0, 0, Width - 1, Height - 1);
+            using (var path = CreateRoundRect(rect, CornerRadius))
+            {
+                if (!FillColor2.IsEmpty)
+                {
+                    Color c1 = _hover ? ControlPaint.Light(FillColor, 0.08f) : FillColor;
+                    Color c2 = _hover ? ControlPaint.Light(FillColor2, 0.08f) : FillColor2;
+                    if (_down) { c1 = ControlPaint.Dark(FillColor, 0.06f); c2 = ControlPaint.Dark(FillColor2, 0.06f); }
+                    using (var br = new LinearGradientBrush(rect, c1, c2, 15f))
+                        g.FillPath(br, path);
+                }
+                else
+                {
+                    Color bg = _down ? ControlPaint.Dark(HoverColor, 0.05f) : (_hover ? HoverColor : FillColor);
+                    using (var br = new SolidBrush(bg))
+                        g.FillPath(br, path);
+                }
+
+                if (BorderColor != Color.Transparent)
+                {
+                    using (var pen = new Pen(_hover ? Color.FromArgb(90, 102, 126) : BorderColor, 1f))
+                        g.DrawPath(pen, path);
+                }
+            }
+
+            TextRenderer.DrawText(g, Text, Font, rect, ForeColor, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        }
+
+        public static GraphicsPath CreateRoundRect(Rectangle r, int radius)
+        {
+            int d = radius * 2;
+            var p = new GraphicsPath();
+            p.AddArc(r.X, r.Y, d, d, 180, 90);
+            p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            p.CloseFigure();
+            return p;
+        }
+    }
+
     public class TrayPopupForm : Form
     {
         private readonly string _url;
@@ -823,6 +896,15 @@ namespace Apexility
 
         private const string StartupRegKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string AppName = "Apexility";
+        private const int WM_ACTIVATE = 0x0006;
+        private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+        private const int DWMWCP_ROUND = 2;
+
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
         public TrayPopupForm(string url, Action onExit)
         {
@@ -833,120 +915,132 @@ namespace Apexility
             ShowInTaskbar = false;
             TopMost = true;
             StartPosition = FormStartPosition.Manual;
-            Size = new Size(300, 268);
-            BackColor = Color.FromArgb(17, 19, 24);
+            Size = new Size(320, 292);
+            BackColor = Color.FromArgb(14, 17, 23);
             ForeColor = Color.FromArgb(243, 245, 248);
             Font = new Font("Segoe UI", 9.5f, FontStyle.Regular);
             DoubleBuffered = true;
+            KeyPreview = true;
 
-            // Top orange accent strip
-            var accent = new Panel { Dock = DockStyle.Top, Height = 3, BackColor = Color.FromArgb(255, 85, 0) };
-            Controls.Add(accent);
-
-            // Header
+            // Header title + Online pill
             var lblTitle = new Label
             {
-                Text = "APEXILITY",
-                Font = new Font("Segoe UI", 12f, FontStyle.Bold),
+                Text = "Apexility",
+                Font = new Font("Segoe UI Semibold", 13.5f, FontStyle.Bold),
                 ForeColor = Color.White,
-                Location = new Point(16, 14),
+                BackColor = Color.Transparent,
+                Location = new Point(20, 18),
                 AutoSize = true
             };
-            var lblTag = new Label
+            var lblSub = new Label
             {
-                Text = "LOCAL HID BRIDGE · ONLINE",
-                Font = new Font("Consolas", 7.5f, FontStyle.Bold),
-                ForeColor = Color.FromArgb(34, 211, 122),
-                Location = new Point(17, 36),
+                Text = "SteelSeries HID Bridge",
+                Font = new Font("Segoe UI", 8.5f),
+                ForeColor = Color.FromArgb(148, 160, 180),
+                BackColor = Color.Transparent,
+                Location = new Point(21, 43),
                 AutoSize = true
             };
             Controls.Add(lblTitle);
-            Controls.Add(lblTag);
+            Controls.Add(lblSub);
 
-            // Status card
-            var card = new Panel
-            {
-                Location = new Point(16, 58),
-                Size = new Size(268, 66),
-                BackColor = Color.FromArgb(24, 27, 35)
-            };
+            // Status labels inside the custom-painted rounded glass card (y = 74..150)
             var lblUrl = new Label
             {
-                Text = "Server:  " + _url.TrimEnd('/'),
-                Font = new Font("Consolas", 8.2f),
-                ForeColor = Color.FromArgb(165, 175, 190),
-                Location = new Point(10, 8),
+                Text = "BRIDGE   " + _url.TrimEnd('/'),
+                Font = new Font("Consolas", 8.3f),
+                ForeColor = Color.FromArgb(156, 168, 188),
+                BackColor = Color.Transparent,
+                Location = new Point(32, 84),
                 AutoSize = true
             };
             _lblDevice = new Label
             {
-                Text = "Device:  Scanning...",
-                Font = new Font("Consolas", 8.2f),
-                ForeColor = Color.FromArgb(230, 236, 245),
-                Location = new Point(10, 26),
-                Size = new Size(248, 16),
+                Text = "DEVICE   Scanning...",
+                Font = new Font("Consolas", 8.3f),
+                ForeColor = Color.FromArgb(236, 241, 248),
+                BackColor = Color.Transparent,
+                Location = new Point(32, 104),
+                Size = new Size(256, 16),
                 AutoEllipsis = true
             };
             _lblRgb = new Label
             {
-                Text = "RGB FX:  Idle",
-                Font = new Font("Consolas", 8.2f),
-                ForeColor = Color.FromArgb(0, 210, 255),
-                Location = new Point(10, 44),
-                Size = new Size(248, 16),
+                Text = "RGB FX   Idle",
+                Font = new Font("Consolas", 8.3f),
+                ForeColor = Color.FromArgb(56, 214, 255),
+                BackColor = Color.Transparent,
+                Location = new Point(32, 124),
+                Size = new Size(256, 16),
                 AutoEllipsis = true
             };
-            card.Controls.Add(lblUrl);
-            card.Controls.Add(_lblDevice);
-            card.Controls.Add(_lblRgb);
-            Controls.Add(card);
+            Controls.Add(lblUrl);
+            Controls.Add(_lblDevice);
+            Controls.Add(_lblRgb);
 
-            // Open Web UI primary button
-            var btnOpen = MakeButton("Open Apexility Web UI", new Point(16, 134), new Size(268, 34), Color.FromArgb(255, 85, 0), Color.FromArgb(11, 12, 14), true);
+            // Primary Gradient Pill CTA
+            var btnOpen = new RoundedButton
+            {
+                Text = "Open Apexility Web UI",
+                Location = new Point(20, 164),
+                Size = new Size(280, 38),
+                CornerRadius = 10,
+                FillColor = Color.FromArgb(255, 107, 26),
+                FillColor2 = Color.FromArgb(255, 68, 0),
+                BorderColor = Color.Transparent,
+                ForeColor = Color.FromArgb(12, 14, 18),
+                Font = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold)
+            };
             btnOpen.Click += (s, e) => { OpenBrowser(); Hide(); };
             Controls.Add(btnOpen);
 
-            // Stop RGB button
-            var btnStopRgb = MakeButton("Stop RGB Animation", new Point(16, 174), new Size(130, 30), Color.FromArgb(30, 34, 43), Color.FromArgb(230, 235, 242), false);
+            // Secondary rounded buttons
+            var btnStopRgb = new RoundedButton
+            {
+                Text = "Stop RGB FX",
+                Location = new Point(20, 210),
+                Size = new Size(136, 32),
+                CornerRadius = 9,
+                FillColor = Color.FromArgb(26, 31, 42),
+                HoverColor = Color.FromArgb(36, 43, 58),
+                BorderColor = Color.FromArgb(52, 60, 78),
+                ForeColor = Color.FromArgb(226, 232, 242),
+                Font = new Font("Segoe UI", 8.8f, FontStyle.Regular)
+            };
             btnStopRgb.Click += (s, e) => { NativeHid.StopRgbAnimation(); RefreshStatus(); };
             Controls.Add(btnStopRgb);
 
-            // Exit button
-            var btnExit = MakeButton("Exit Bridge", new Point(154, 174), new Size(130, 30), Color.FromArgb(65, 24, 28), Color.FromArgb(252, 165, 165), false);
+            var btnExit = new RoundedButton
+            {
+                Text = "Exit Bridge",
+                Location = new Point(164, 210),
+                Size = new Size(136, 32),
+                CornerRadius = 9,
+                FillColor = Color.FromArgb(54, 24, 30),
+                HoverColor = Color.FromArgb(74, 30, 38),
+                BorderColor = Color.FromArgb(110, 44, 52),
+                ForeColor = Color.FromArgb(254, 182, 182),
+                Font = new Font("Segoe UI", 8.8f, FontStyle.Regular)
+            };
             btnExit.Click += (s, e) => { _onExit(); };
             Controls.Add(btnExit);
 
-            // Start with Windows checkbox
+            // Start with Windows toggle
             _chkStartup = new CheckBox
             {
                 Text = "Start Apexility with Windows",
-                Location = new Point(18, 216),
+                Location = new Point(22, 254),
                 AutoSize = true,
-                ForeColor = Color.FromArgb(154, 163, 178),
+                BackColor = Color.Transparent,
+                ForeColor = Color.FromArgb(148, 160, 180),
                 Font = new Font("Segoe UI", 8.5f),
                 Checked = IsStartupEnabled()
             };
             _chkStartup.CheckedChanged += (s, e) => SetStartup(_chkStartup.Checked);
             Controls.Add(_chkStartup);
 
-            var lblHint = new Label
-            {
-                Text = "Close Firefox anytime — RGB keeps running here.",
-                Location = new Point(16, 244),
-                AutoSize = true,
-                ForeColor = Color.FromArgb(101, 110, 125),
-                Font = new Font("Segoe UI", 7.8f)
-            };
-            Controls.Add(lblHint);
-
+            KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) Hide(); };
             Deactivate += (s, e) => Hide();
-            Paint += (s, e) =>
-            {
-                using (var pen = new Pen(Color.FromArgb(52, 58, 72), 1))
-                {
-                    e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
-                }
-            };
 
             NativeHid.StatusChanged += () =>
             {
@@ -957,22 +1051,77 @@ namespace Apexility
             };
         }
 
-        private Button MakeButton(string text, Point loc, Size size, Color bg, Color fg, bool bold)
+        protected override void OnHandleCreated(EventArgs e)
         {
-            var b = new Button
+            base.OnHandleCreated(e);
+            try
             {
-                Text = text,
-                Location = loc,
-                Size = size,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = bg,
-                ForeColor = fg,
-                Font = new Font("Segoe UI", 9f, bold ? FontStyle.Bold : FontStyle.Regular),
-                Cursor = Cursors.Hand
-            };
-            b.FlatAppearance.BorderColor = Color.FromArgb(55, 62, 76);
-            b.FlatAppearance.BorderSize = bold ? 0 : 1;
-            return b;
+                // Native Windows 11 rounded corners + soft drop shadow
+                int pref = DWMWCP_ROUND;
+                DwmSetWindowAttribute(Handle, DWMWA_WINDOW_CORNER_PREFERENCE, ref pref, sizeof(int));
+            }
+            catch { }
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            // Reliable dismiss whenever user clicks anywhere outside the popup
+            if (m.Msg == WM_ACTIVATE && ((int)m.WParam & 0xFFFF) == 0)
+            {
+                Hide();
+            }
+            base.WndProc(ref m);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+            // Soft dark vertical slate gradient (OpenMouse-inspired)
+            var full = new Rectangle(0, 0, Width, Height);
+            using (var bgBrush = new LinearGradientBrush(full, Color.FromArgb(20, 24, 34), Color.FromArgb(11, 13, 18), 115f))
+                g.FillRectangle(bgBrush, full);
+
+            // Subtle warm ambient glow at top-left
+            using (var glowPath = new GraphicsPath())
+            {
+                glowPath.AddEllipse(-60, -70, 260, 180);
+                using (var pgb = new PathGradientBrush(glowPath))
+                {
+                    pgb.CenterColor = Color.FromArgb(36, 255, 92, 16);
+                    pgb.SurroundColors = new[] { Color.FromArgb(0, 255, 92, 16) };
+                    g.FillPath(pgb, glowPath);
+                }
+            }
+
+            // Live green "ONLINE" pill badge at top-right
+            var pillRect = new Rectangle(Width - 92, 22, 72, 22);
+            using (var pillPath = RoundedButton.CreateRoundRect(pillRect, 11))
+            {
+                using (var br = new SolidBrush(Color.FromArgb(28, 34, 211, 122)))
+                    g.FillPath(br, pillPath);
+                using (var pen = new Pen(Color.FromArgb(90, 34, 211, 122), 1f))
+                    g.DrawPath(pen, pillPath);
+            }
+            using (var dotBr = new SolidBrush(Color.FromArgb(34, 211, 122)))
+                g.FillEllipse(dotBr, pillRect.X + 9, pillRect.Y + 7, 7, 7);
+            TextRenderer.DrawText(g, "ONLINE", new Font("Consolas", 7.6f, FontStyle.Bold), new Rectangle(pillRect.X + 18, pillRect.Y, 50, pillRect.Height), Color.FromArgb(52, 232, 146), TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+
+            // Soft glass status card
+            var cardRect = new Rectangle(20, 74, 280, 76);
+            using (var cardPath = RoundedButton.CreateRoundRect(cardRect, 12))
+            {
+                using (var br = new LinearGradientBrush(cardRect, Color.FromArgb(26, 31, 43), Color.FromArgb(20, 24, 34), 90f))
+                    g.FillPath(br, cardPath);
+                using (var pen = new Pen(Color.FromArgb(46, 54, 72), 1f))
+                    g.DrawPath(pen, cardPath);
+            }
+
+            // Crisp outer border
+            using (var borderPen = new Pen(Color.FromArgb(54, 62, 80), 1f))
+                g.DrawRectangle(borderPen, 0, 0, Width - 1, Height - 1);
         }
 
         public void OpenBrowser()
@@ -982,8 +1131,8 @@ namespace Apexility
 
         public void RefreshStatus()
         {
-            _lblDevice.Text = "Device:  " + NativeHid.LastDeviceName;
-            _lblRgb.Text = "RGB FX:  " + NativeHid.ActiveRgbMode;
+            _lblDevice.Text = "DEVICE   " + NativeHid.LastDeviceName;
+            _lblRgb.Text = "RGB FX   " + NativeHid.ActiveRgbMode;
         }
 
         public void ShowNearTray()
@@ -992,6 +1141,7 @@ namespace Apexility
             var wa = Screen.PrimaryScreen.WorkingArea;
             Location = new Point(wa.Right - Width - 12, wa.Bottom - Height - 12);
             Show();
+            SetForegroundWindow(Handle);
             Activate();
         }
 
