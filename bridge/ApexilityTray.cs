@@ -1,0 +1,1129 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Net;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using Microsoft.Win32;
+using Microsoft.Win32.SafeHandles;
+
+namespace Apexility
+{
+    public class HidDeviceInfo
+    {
+        public string path;
+        public int vendorId;
+        public int productId;
+        public int versionNumber;
+        public string productName;
+        public string manufacturer;
+        public int usagePage;
+        public int usage;
+        public int inputReportLength;
+        public int outputReportLength;
+        public int featureReportLength;
+    }
+
+    public static class NativeHid
+    {
+        private const uint DIGCF_PRESENT = 0x00000002;
+        private const uint DIGCF_DEVICEINTERFACE = 0x00000010;
+        private const uint GENERIC_READ = 0x80000000;
+        private const uint GENERIC_WRITE = 0x40000000;
+        private const uint FILE_SHARE_READ = 0x00000001;
+        private const uint FILE_SHARE_WRITE = 0x00000002;
+        private const uint OPEN_EXISTING = 3;
+        private const uint FILE_FLAG_OVERLAPPED = 0x40000000;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct SP_DEVICE_INTERFACE_DATA
+        {
+            public uint cbSize;
+            public Guid InterfaceClassGuid;
+            public uint Flags;
+            public IntPtr Reserved;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct HIDD_ATTRIBUTES
+        {
+            public uint Size;
+            public ushort VendorID;
+            public ushort ProductID;
+            public ushort VersionNumber;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct HIDP_CAPS
+        {
+            public ushort Usage;
+            public ushort UsagePage;
+            public ushort InputReportByteLength;
+            public ushort OutputReportByteLength;
+            public ushort FeatureReportByteLength;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 17)]
+            public ushort[] Reserved;
+            public ushort NumberLinkCollectionNodes;
+            public ushort NumberInputButtonCaps;
+            public ushort NumberInputValueCaps;
+            public ushort NumberInputDataIndices;
+            public ushort NumberOutputButtonCaps;
+            public ushort NumberOutputValueCaps;
+            public ushort NumberOutputDataIndices;
+            public ushort NumberFeatureButtonCaps;
+            public ushort NumberFeatureValueCaps;
+            public ushort NumberFeatureDataIndices;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct OVERLAPPED
+        {
+            public IntPtr Internal;
+            public IntPtr InternalHigh;
+            public uint Offset;
+            public uint OffsetHigh;
+            public IntPtr hEvent;
+        }
+
+        [DllImport("hid.dll", SetLastError = true)]
+        private static extern void HidD_GetHidGuid(out Guid hidGuid);
+
+        [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern IntPtr SetupDiGetClassDevs(ref Guid classGuid, IntPtr enumerator, IntPtr hwndParent, uint flags);
+
+        [DllImport("setupapi.dll", SetLastError = true)]
+        private static extern bool SetupDiEnumDeviceInterfaces(IntPtr deviceInfoSet, IntPtr deviceInfoData, ref Guid interfaceClassGuid, uint memberIndex, ref SP_DEVICE_INTERFACE_DATA deviceInterfaceData);
+
+        [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool SetupDiGetDeviceInterfaceDetail(IntPtr deviceInfoSet, ref SP_DEVICE_INTERFACE_DATA deviceInterfaceData, IntPtr deviceInterfaceDetailData, uint deviceInterfaceDetailDataSize, out uint requiredSize, IntPtr deviceInfoData);
+
+        [DllImport("setupapi.dll", SetLastError = true)]
+        private static extern bool SetupDiDestroyDeviceInfoList(IntPtr deviceInfoSet);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern SafeFileHandle CreateFile(string lpFileName, uint dwDesiredAccess, uint dwShareMode, IntPtr lpSecurityAttributes, uint dwCreationDisposition, uint dwFlagsAndAttributes, IntPtr hTemplateFile);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool WriteFile(SafeFileHandle hFile, byte[] lpBuffer, uint nNumberOfBytesToWrite, out uint lpNumberOfBytesWritten, IntPtr lpOverlapped);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool ReadFile(SafeFileHandle hFile, byte[] lpBuffer, uint nNumberOfBytesToRead, out uint lpNumberOfBytesRead, ref OVERLAPPED lpOverlapped);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GetOverlappedResult(SafeFileHandle hFile, ref OVERLAPPED lpOverlapped, out uint lpNumberOfBytesTransferred, bool bWait);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CancelIo(SafeFileHandle hFile);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr CreateEvent(IntPtr lpEventAttributes, bool bManualReset, bool bInitialState, string lpName);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern uint WaitForSingleObject(IntPtr hHandle, uint dwMilliseconds);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CloseHandle(IntPtr hObject);
+
+        [DllImport("hid.dll", SetLastError = true)]
+        private static extern bool HidD_GetAttributes(SafeFileHandle hidDeviceObject, ref HIDD_ATTRIBUTES attributes);
+
+        [DllImport("hid.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool HidD_GetProductString(SafeFileHandle hidDeviceObject, StringBuilder buffer, uint bufferLength);
+
+        [DllImport("hid.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool HidD_GetManufacturerString(SafeFileHandle hidDeviceObject, StringBuilder buffer, uint bufferLength);
+
+        [DllImport("hid.dll", SetLastError = true)]
+        private static extern bool HidD_GetPreparsedData(SafeFileHandle hidDeviceObject, out IntPtr preparsedData);
+
+        [DllImport("hid.dll", SetLastError = true)]
+        private static extern bool HidD_FreePreparsedData(IntPtr preparsedData);
+
+        [DllImport("hid.dll", SetLastError = true)]
+        private static extern int HidP_GetCaps(IntPtr preparsedData, out HIDP_CAPS capabilities);
+
+        [DllImport("hid.dll", SetLastError = true)]
+        private static extern bool HidD_SetFeature(SafeFileHandle hidDeviceObject, byte[] lpReportBuffer, uint reportBufferLength);
+
+        [DllImport("hid.dll", SetLastError = true)]
+        private static extern bool HidD_GetFeature(SafeFileHandle hidDeviceObject, byte[] lpReportBuffer, uint reportBufferLength);
+
+        [DllImport("hid.dll", SetLastError = true)]
+        private static extern bool HidD_SetOutputReport(SafeFileHandle hidDeviceObject, byte[] lpReportBuffer, uint reportBufferLength);
+
+        private static readonly object RgbLock = new object();
+        private static Thread RgbThread = null;
+        private static volatile bool RgbRunning = false;
+        public static volatile string ActiveRgbMode = "Idle";
+        public static volatile string LastDeviceName = "Waiting for browser...";
+        public static event Action StatusChanged;
+
+        private static void NotifyStatus()
+        {
+            var cb = StatusChanged;
+            if (cb != null) cb();
+        }
+
+        public static void StopRgbAnimation()
+        {
+            Thread toJoin = null;
+            lock (RgbLock)
+            {
+                RgbRunning = false;
+                toJoin = RgbThread;
+                RgbThread = null;
+            }
+            if (toJoin != null && toJoin.IsAlive) toJoin.Join(400);
+            ActiveRgbMode = "Idle";
+            NotifyStatus();
+        }
+
+        private static void HslToRgb(double h, double s, double l, out byte r, out byte g, out byte b)
+        {
+            h = ((h % 360.0) + 360.0) % 360.0;
+            double c = (1.0 - Math.Abs(2.0 * l - 1.0)) * s;
+            double x = c * (1.0 - Math.Abs((h / 60.0) % 2.0 - 1.0));
+            double m = l - c / 2.0;
+            double r1 = 0, g1 = 0, b1 = 0;
+            if (h < 60) { r1 = c; g1 = x; }
+            else if (h < 120) { r1 = x; g1 = c; }
+            else if (h < 180) { g1 = c; b1 = x; }
+            else if (h < 240) { g1 = x; b1 = c; }
+            else if (h < 300) { r1 = x; b1 = c; }
+            else { r1 = c; b1 = x; }
+            r = (byte)Math.Max(0, Math.Min(255, (int)Math.Round((r1 + m) * 255.0)));
+            g = (byte)Math.Max(0, Math.Min(255, (int)Math.Round((g1 + m) * 255.0)));
+            b = (byte)Math.Max(0, Math.Min(255, (int)Math.Round((b1 + m) * 255.0)));
+        }
+
+        public static void StartRgbAnimation(string devicePath, string mode, int brightness, int speed, byte pr, byte pg, byte pb, byte[] hidCodes, double[] colPositions)
+        {
+            StopRgbAnimation();
+            double bright = Math.Max(0, Math.Min(100, brightness)) / 100.0;
+            double spd = Math.Max(10, Math.Min(100, speed));
+            int count = Math.Min(hidCodes.Length, 120);
+
+            lock (RgbLock)
+            {
+                RgbRunning = true;
+                ActiveRgbMode = mode + " (25 FPS)";
+                NotifyStatus();
+
+                RgbThread = new Thread(() =>
+                {
+                    double phase = 0.0;
+                    byte[] report = new byte[513];
+                    try
+                    {
+                        using (var handle = CreateFile(devicePath, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero))
+                        {
+                            if (handle.IsInvalid) return;
+                            while (RgbRunning)
+                            {
+                                Array.Clear(report, 0, report.Length);
+                                report[0] = 0x00;
+                                report[1] = 0x40;
+                                report[2] = (byte)count;
+                                phase += 0.035 + spd * 0.0018;
+
+                                for (int i = 0; i < count; i++)
+                                {
+                                    byte r = pr, g = pg, b = pb;
+                                    double col = colPositions[i];
+                                    if (mode == "wave")
+                                    {
+                                        HslToRgb(col * 22.0 + phase * 45.0, 0.95, 0.54, out r, out g, out b);
+                                    }
+                                    else if (mode == "breathe")
+                                    {
+                                        double pulse = 0.20 + 0.80 * (0.5 + 0.5 * Math.Sin(phase * 1.8));
+                                        r = (byte)(pr * pulse);
+                                        g = (byte)(pg * pulse);
+                                        b = (byte)(pb * pulse);
+                                    }
+                                    else if (mode == "orange_pulse")
+                                    {
+                                        double wave = 0.25 + 0.75 * (0.5 + 0.5 * Math.Sin(phase * 2.2 - col * 0.45));
+                                        r = (byte)(255 * wave);
+                                        g = (byte)(85 * wave);
+                                        b = 0;
+                                    }
+                                    int off = 3 + i * 4;
+                                    report[off] = hidCodes[i];
+                                    report[off + 1] = (byte)Math.Max(0, Math.Min(255, (int)Math.Round(r * bright)));
+                                    report[off + 2] = (byte)Math.Max(0, Math.Min(255, (int)Math.Round(g * bright)));
+                                    report[off + 3] = (byte)Math.Max(0, Math.Min(255, (int)Math.Round(b * bright)));
+                                }
+
+                                if (!HidD_SetFeature(handle, report, (uint)report.Length)) break;
+                                Thread.Sleep(40);
+                            }
+                        }
+                    }
+                    catch { }
+                    finally
+                    {
+                        if (!RgbRunning) { ActiveRgbMode = "Idle"; NotifyStatus(); }
+                    }
+                });
+                RgbThread.IsBackground = true;
+                RgbThread.Start();
+            }
+        }
+
+        public static List<HidDeviceInfo> EnumerateDevices(int filterVendorId)
+        {
+            var results = new List<HidDeviceInfo>();
+            Guid hidGuid;
+            HidD_GetHidGuid(out hidGuid);
+
+            IntPtr devInfo = SetupDiGetClassDevs(ref hidGuid, IntPtr.Zero, IntPtr.Zero, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
+            if (devInfo == new IntPtr(-1)) return results;
+
+            try
+            {
+                uint index = 0;
+                while (true)
+                {
+                    var ifData = new SP_DEVICE_INTERFACE_DATA();
+                    ifData.cbSize = (uint)Marshal.SizeOf(typeof(SP_DEVICE_INTERFACE_DATA));
+                    if (!SetupDiEnumDeviceInterfaces(devInfo, IntPtr.Zero, ref hidGuid, index, ref ifData)) break;
+                    index++;
+
+                    uint reqSize = 0;
+                    SetupDiGetDeviceInterfaceDetail(devInfo, ref ifData, IntPtr.Zero, 0, out reqSize, IntPtr.Zero);
+                    if (reqSize == 0) continue;
+
+                    IntPtr detailBuf = Marshal.AllocHGlobal((int)reqSize);
+                    try
+                    {
+                        Marshal.WriteInt32(detailBuf, IntPtr.Size == 8 ? 8 : 6);
+                        if (!SetupDiGetDeviceInterfaceDetail(devInfo, ref ifData, detailBuf, reqSize, out reqSize, IntPtr.Zero)) continue;
+
+                        string devicePath = Marshal.PtrToStringUni(IntPtr.Add(detailBuf, 4));
+                        if (string.IsNullOrEmpty(devicePath)) continue;
+
+                        using (var handle = CreateFile(devicePath, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero))
+                        {
+                            if (handle.IsInvalid) continue;
+                            var attrs = new HIDD_ATTRIBUTES();
+                            attrs.Size = (uint)Marshal.SizeOf(typeof(HIDD_ATTRIBUTES));
+                            if (!HidD_GetAttributes(handle, ref attrs)) continue;
+                            if (filterVendorId > 0 && attrs.VendorID != filterVendorId) continue;
+
+                            var prodSb = new StringBuilder(256);
+                            var mfgSb = new StringBuilder(256);
+                            HidD_GetProductString(handle, prodSb, (uint)(prodSb.Capacity * 2));
+                            HidD_GetManufacturerString(handle, mfgSb, (uint)(mfgSb.Capacity * 2));
+
+                            int usagePage = 0, usage = 0, inLen = 0, outLen = 0, featLen = 0;
+                            IntPtr ppData;
+                            if (HidD_GetPreparsedData(handle, out ppData))
+                            {
+                                try
+                                {
+                                    HIDP_CAPS caps;
+                                    if (HidP_GetCaps(ppData, out caps) == 0x00110000)
+                                    {
+                                        usagePage = caps.UsagePage;
+                                        usage = caps.Usage;
+                                        inLen = caps.InputReportByteLength;
+                                        outLen = caps.OutputReportByteLength;
+                                        featLen = caps.FeatureReportByteLength;
+                                    }
+                                }
+                                finally { HidD_FreePreparsedData(ppData); }
+                            }
+
+                            var info = new HidDeviceInfo
+                            {
+                                path = devicePath,
+                                vendorId = attrs.VendorID,
+                                productId = attrs.ProductID,
+                                versionNumber = attrs.VersionNumber,
+                                productName = prodSb.ToString(),
+                                manufacturer = mfgSb.ToString(),
+                                usagePage = usagePage,
+                                usage = usage,
+                                inputReportLength = inLen,
+                                outputReportLength = outLen,
+                                featureReportLength = featLen
+                            };
+                            results.Add(info);
+                            if (usagePage == 0xFFC0 && !string.IsNullOrEmpty(info.productName))
+                            {
+                                LastDeviceName = info.productName;
+                                NotifyStatus();
+                            }
+                        }
+                    }
+                    finally { Marshal.FreeHGlobal(detailBuf); }
+                }
+            }
+            finally { SetupDiDestroyDeviceInfoList(devInfo); }
+
+            return results;
+        }
+
+        public static byte[] ReadFullProfile(string devicePath, byte slot, int totalLength)
+        {
+            using (var handle = CreateFile(devicePath, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero))
+            {
+                if (handle.IsInvalid)
+                    throw new Exception("Could not open HID interface (Win32 error " + Marshal.GetLastWin32Error() + "). Close SteelSeries GG if running.");
+
+                byte[] full = new byte[totalLength];
+                byte[] req = new byte[513];
+                byte[] resp = new byte[513];
+                int off = 0;
+                while (off < totalLength)
+                {
+                    int reqOff = (off == 0) ? 0 : (off - 1);
+                    int copyLen = Math.Min(499, totalLength - (off == 0 ? 1 : off));
+                    int reqLen = Math.Min(500, totalLength - reqOff);
+
+                    Array.Clear(req, 0, req.Length);
+                    req[0] = 0x00;
+                    req[1] = 0x83;
+                    req[2] = 0x01;
+                    req[3] = slot;
+                    req[4] = (byte)(reqLen & 0xFF);
+                    req[5] = (byte)((reqLen >> 8) & 0xFF);
+                    req[6] = (byte)(reqOff & 0xFF);
+                    req[7] = (byte)((reqOff >> 8) & 0xFF);
+
+                    if (!HidD_SetFeature(handle, req, (uint)req.Length))
+                        throw new Exception("ReadFullProfile SetFeature failed @" + reqOff + " (Win32 error " + Marshal.GetLastWin32Error() + ").");
+                    Thread.Sleep(12);
+                    Array.Clear(resp, 0, resp.Length);
+                    resp[0] = 0x00;
+                    if (!HidD_GetFeature(handle, resp, (uint)resp.Length))
+                        throw new Exception("ReadFullProfile GetFeature failed @" + reqOff + " (Win32 error " + Marshal.GetLastWin32Error() + ").");
+
+                    if (off == 0)
+                    {
+                        full[0] = 0x00;
+                        Array.Copy(resp, 2, full, 1, copyLen);
+                        off = 1 + copyLen;
+                    }
+                    else
+                    {
+                        Array.Copy(resp, 2, full, off, copyLen);
+                        off += copyLen;
+                    }
+                }
+                return full;
+            }
+        }
+
+        public static byte[] ReadFlashChunk(string devicePath, byte slot, ushort offset, ushort length)
+        {
+            using (var handle = CreateFile(devicePath, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero))
+            {
+                if (handle.IsInvalid)
+                    throw new Exception("Could not open HID interface (Win32 error " + Marshal.GetLastWin32Error() + ").");
+                byte[] req = new byte[513];
+                req[0] = 0x00;
+                req[1] = 0x83;
+                req[2] = 0x01;
+                req[3] = slot;
+                req[4] = (byte)(length & 0xFF);
+                req[5] = (byte)((length >> 8) & 0xFF);
+                req[6] = (byte)(offset & 0xFF);
+                req[7] = (byte)((offset >> 8) & 0xFF);
+                if (!HidD_SetFeature(handle, req, (uint)req.Length))
+                    throw new Exception("HidD_SetFeature(0x83) failed (Win32 error " + Marshal.GetLastWin32Error() + ").");
+                Thread.Sleep(15);
+                byte[] resp = new byte[513];
+                resp[0] = 0x00;
+                if (!HidD_GetFeature(handle, resp, (uint)resp.Length))
+                    throw new Exception("HidD_GetFeature failed (Win32 error " + Marshal.GetLastWin32Error() + ").");
+                return resp;
+            }
+        }
+
+        public static string SendBatch(string devicePath, byte[] reportIds, byte[][] payloads, bool[] useFeatures, int[] targetLengths, bool[] readReplies, int[] delaysMs)
+        {
+            using (var handle = CreateFile(devicePath, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, IntPtr.Zero))
+            {
+                if (handle.IsInvalid)
+                    throw new Exception("Could not open HID interface (Win32 error " + Marshal.GetLastWin32Error() + "). Close SteelSeries GG if running.");
+
+                var log = new StringBuilder();
+                for (int p = 0; p < payloads.Length; p++)
+                {
+                    byte[] payload = payloads[p];
+                    int bufLen = Math.Max(targetLengths[p], payload.Length + 1);
+                    byte[] report = new byte[bufLen];
+                    report[0] = reportIds[p];
+                    Array.Copy(payload, 0, report, 1, Math.Min(payload.Length, bufLen - 1));
+
+                    if (useFeatures[p])
+                    {
+                        if (!HidD_SetFeature(handle, report, (uint)report.Length))
+                            throw new Exception("Batch[" + p + "] HidD_SetFeature failed (Win32 error " + Marshal.GetLastWin32Error() + ").");
+                    }
+                    else
+                    {
+                        if (!HidD_SetOutputReport(handle, report, (uint)report.Length))
+                            throw new Exception("Batch[" + p + "] HidD_SetOutputReport failed (Win32 error " + Marshal.GetLastWin32Error() + ").");
+                    }
+
+                    if (readReplies[p])
+                    {
+                        byte[] inBuf = new byte[65];
+                        IntPtr ev = CreateEvent(IntPtr.Zero, true, false, null);
+                        try
+                        {
+                            var ov = new OVERLAPPED();
+                            ov.hEvent = ev;
+                            uint readBytes = 0;
+                            bool ok = ReadFile(handle, inBuf, (uint)inBuf.Length, out readBytes, ref ov);
+                            if (!ok)
+                            {
+                                if (WaitForSingleObject(ev, 350) == 0)
+                                {
+                                    GetOverlappedResult(handle, ref ov, out readBytes, false);
+                                    ok = true;
+                                }
+                                else CancelIo(handle);
+                            }
+                            if (ok && readBytes > 0)
+                            {
+                                log.Append("[" + p + " RX:");
+                                int max = (int)Math.Min(readBytes, 10u);
+                                for (int i = 0; i < max; i++) log.Append(" " + inBuf[i].ToString("X2"));
+                                log.Append("] ");
+                            }
+                        }
+                        finally { if (ev != IntPtr.Zero) CloseHandle(ev); }
+                    }
+
+                    if (delaysMs[p] > 0) Thread.Sleep(delaysMs[p]);
+                }
+                return "Batch sent (" + payloads.Length + " frames on 1 handle) " + log.ToString();
+            }
+        }
+
+        public static string SendReport(string devicePath, byte reportId, byte[] payload, bool useFeature, int targetLength, bool readReply)
+        {
+            uint flags = readReply ? FILE_FLAG_OVERLAPPED : 0u;
+            using (var handle = CreateFile(devicePath, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, flags, IntPtr.Zero))
+            {
+                if (handle.IsInvalid)
+                    throw new Exception("Could not open HID interface (Win32 error " + Marshal.GetLastWin32Error() + "). Close SteelSeries GG if running.");
+
+                int bufLen = Math.Max(targetLength, payload.Length + 1);
+                byte[] report = new byte[bufLen];
+                report[0] = reportId;
+                Array.Copy(payload, 0, report, 1, Math.Min(payload.Length, bufLen - 1));
+
+                string status;
+                if (useFeature)
+                {
+                    if (!HidD_SetFeature(handle, report, (uint)report.Length))
+                        throw new Exception("HidD_SetFeature failed (Win32 error " + Marshal.GetLastWin32Error() + ").");
+                    status = "FeatureReport sent (" + report.Length + " bytes)";
+                }
+                else
+                {
+                    if (HidD_SetOutputReport(handle, report, (uint)report.Length))
+                        status = "SetOutputReport sent (" + report.Length + " bytes)";
+                    else
+                    {
+                        uint written = 0;
+                        if (!WriteFile(handle, report, (uint)report.Length, out written, IntPtr.Zero))
+                            throw new Exception("SetOutputReport/WriteFile failed (Win32 error " + Marshal.GetLastWin32Error() + ").");
+                        status = "WriteFile OutputReport sent (" + written + " bytes)";
+                    }
+                }
+
+                if (readReply)
+                {
+                    byte[] inBuf = new byte[65];
+                    IntPtr ev = CreateEvent(IntPtr.Zero, true, false, null);
+                    try
+                    {
+                        var ov = new OVERLAPPED();
+                        ov.hEvent = ev;
+                        uint readBytes = 0;
+                        bool ok = ReadFile(handle, inBuf, (uint)inBuf.Length, out readBytes, ref ov);
+                        if (!ok)
+                        {
+                            if (WaitForSingleObject(ev, 350) == 0)
+                            {
+                                GetOverlappedResult(handle, ref ov, out readBytes, false);
+                                ok = true;
+                            }
+                            else CancelIo(handle);
+                        }
+                        if (ok && readBytes > 0)
+                        {
+                            var sb = new StringBuilder();
+                            int max = (int)Math.Min(readBytes, 16u);
+                            for (int i = 0; i < max; i++) { if (i > 0) sb.Append(' '); sb.Append(inBuf[i].ToString("X2")); }
+                            status += " | RX: " + sb.ToString();
+                        }
+                        else status += " | RX: (timeout)";
+                    }
+                    finally { if (ev != IntPtr.Zero) CloseHandle(ev); }
+                }
+                return status;
+            }
+        }
+    }
+
+    public class BridgeServer
+    {
+        private readonly HttpListener _listener = new HttpListener();
+        private readonly string _root;
+        private readonly JavaScriptSerializer _json = new JavaScriptSerializer { MaxJsonLength = 8 * 1024 * 1024 };
+        private Thread _thread;
+        public readonly string Url;
+
+        private static readonly Dictionary<string, string> MimeTypes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { ".html", "text/html; charset=utf-8" },
+            { ".css", "text/css; charset=utf-8" },
+            { ".js", "application/javascript; charset=utf-8" },
+            { ".mjs", "application/javascript; charset=utf-8" },
+            { ".json", "application/json; charset=utf-8" },
+            { ".svg", "image/svg+xml" },
+            { ".png", "image/png" },
+            { ".ico", "image/x-icon" }
+        };
+
+        public BridgeServer(string root, int port)
+        {
+            _root = Path.GetFullPath(root);
+            Url = "http://localhost:" + port + "/";
+            _listener.Prefixes.Add(Url);
+        }
+
+        public void Start()
+        {
+            _listener.Start();
+            _thread = new Thread(ListenLoop) { IsBackground = true };
+            _thread.Start();
+        }
+
+        public void Stop()
+        {
+            NativeHid.StopRgbAnimation();
+            try { _listener.Stop(); _listener.Close(); } catch { }
+        }
+
+        private void SendJson(HttpListenerResponse resp, int status, object obj)
+        {
+            resp.StatusCode = status;
+            resp.ContentType = "application/json; charset=utf-8";
+            resp.Headers.Add("Cache-Control", "no-store");
+            byte[] data = Encoding.UTF8.GetBytes(_json.Serialize(obj));
+            resp.ContentLength64 = data.Length;
+            resp.OutputStream.Write(data, 0, data.Length);
+        }
+
+        private Dictionary<string, object> ReadJsonBody(HttpListenerRequest req)
+        {
+            using (var sr = new StreamReader(req.InputStream, req.ContentEncoding ?? Encoding.UTF8))
+            {
+                return _json.Deserialize<Dictionary<string, object>>(sr.ReadToEnd());
+            }
+        }
+
+        private static byte[] ToByteArray(object obj)
+        {
+            var list = obj as ArrayList;
+            if (list == null) return new byte[0];
+            byte[] res = new byte[list.Count];
+            for (int i = 0; i < list.Count; i++) res[i] = Convert.ToByte(list[i]);
+            return res;
+        }
+
+        private void ListenLoop()
+        {
+            while (_listener.IsListening)
+            {
+                HttpListenerContext ctx = null;
+                try { ctx = _listener.GetContext(); }
+                catch { break; }
+                ThreadPool.QueueUserWorkItem(_ => HandleContext(ctx));
+            }
+        }
+
+        private void HandleContext(HttpListenerContext ctx)
+        {
+            var req = ctx.Request;
+            var resp = ctx.Response;
+            try
+            {
+                resp.Headers.Add("Access-Control-Allow-Origin", "*");
+                resp.Headers.Add("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+                resp.Headers.Add("Access-Control-Allow-Headers", "Content-Type");
+
+                if (req.HttpMethod == "OPTIONS")
+                {
+                    resp.StatusCode = 204;
+                    return;
+                }
+
+                string path = req.Url.AbsolutePath;
+
+                if (path == "/api/bridge/status" && req.HttpMethod == "GET")
+                {
+                    SendJson(resp, 200, new
+                    {
+                        ok = true,
+                        name = "Apexility Tray HID Bridge",
+                        version = "2.0.0",
+                        platform = "windows-win32-tray"
+                    });
+                }
+                else if (path == "/api/hid/devices" && req.HttpMethod == "GET")
+                {
+                    int vid = 0x1038;
+                    if (!string.IsNullOrEmpty(req.QueryString["vid"])) int.TryParse(req.QueryString["vid"], out vid);
+                    var devs = NativeHid.EnumerateDevices(vid);
+                    SendJson(resp, 200, new { ok = true, count = devs.Count, devices = devs });
+                }
+                else if (path == "/api/hid/send" && req.HttpMethod == "POST")
+                {
+                    var body = ReadJsonBody(req);
+                    string devPath = Convert.ToString(body["path"]);
+                    byte rId = body.ContainsKey("reportId") && body["reportId"] != null ? Convert.ToByte(body["reportId"]) : (byte)0;
+                    bool useFeat = !body.ContainsKey("mode") || Convert.ToString(body["mode"]) != "output";
+                    int rLen = body.ContainsKey("reportLength") && body["reportLength"] != null ? Convert.ToInt32(body["reportLength"]) : 65;
+                    bool readRep = body.ContainsKey("readReply") && Convert.ToBoolean(body["readReply"]);
+                    byte[] bytes = ToByteArray(body["bytes"]);
+                    string msg = NativeHid.SendReport(devPath, rId, bytes, useFeat, rLen, readRep);
+                    SendJson(resp, 200, new { ok = true, message = msg });
+                }
+                else if (path == "/api/hid/batch" && req.HttpMethod == "POST")
+                {
+                    var body = ReadJsonBody(req);
+                    string devPath = Convert.ToString(body["path"]);
+                    var frames = body["frames"] as ArrayList;
+                    int n = frames.Count;
+                    byte[] rIds = new byte[n];
+                    byte[][] pays = new byte[n][];
+                    bool[] feats = new bool[n];
+                    int[] lens = new int[n];
+                    bool[] reads = new bool[n];
+                    int[] delays = new int[n];
+                    for (int i = 0; i < n; i++)
+                    {
+                        var f = frames[i] as Dictionary<string, object>;
+                        rIds[i] = f.ContainsKey("reportId") && f["reportId"] != null ? Convert.ToByte(f["reportId"]) : (byte)0;
+                        pays[i] = ToByteArray(f["bytes"]);
+                        feats[i] = !f.ContainsKey("mode") || Convert.ToString(f["mode"]) != "output";
+                        lens[i] = f.ContainsKey("reportLength") && f["reportLength"] != null ? Convert.ToInt32(f["reportLength"]) : 65;
+                        reads[i] = f.ContainsKey("readReply") && Convert.ToBoolean(f["readReply"]);
+                        delays[i] = f.ContainsKey("delayMs") && f["delayMs"] != null ? Convert.ToInt32(f["delayMs"]) : 0;
+                    }
+                    string msg = NativeHid.SendBatch(devPath, rIds, pays, feats, lens, reads, delays);
+                    SendJson(resp, 200, new { ok = true, message = msg });
+                }
+                else if (path == "/api/hid/read-chunk" && req.HttpMethod == "POST")
+                {
+                    var body = ReadJsonBody(req);
+                    string devPath = Convert.ToString(body["path"]);
+                    byte slot = body.ContainsKey("slot") && body["slot"] != null ? Convert.ToByte(body["slot"]) : (byte)0x80;
+                    ushort off = body.ContainsKey("offset") && body["offset"] != null ? Convert.ToUInt16(body["offset"]) : (ushort)1000;
+                    ushort len = body.ContainsKey("length") && body["length"] != null ? Convert.ToUInt16(body["length"]) : (ushort)500;
+                    byte[] respBytes = NativeHid.ReadFlashChunk(devPath, slot, off, len);
+                    int[] ints = new int[respBytes.Length];
+                    for (int i = 0; i < respBytes.Length; i++) ints[i] = respBytes[i];
+                    SendJson(resp, 200, new { ok = true, bytes = ints });
+                }
+                else if (path == "/api/hid/read-profile" && req.HttpMethod == "POST")
+                {
+                    var body = ReadJsonBody(req);
+                    string devPath = Convert.ToString(body["path"]);
+                    byte slot = body.ContainsKey("slot") && body["slot"] != null ? Convert.ToByte(body["slot"]) : (byte)0x80;
+                    int len = body.ContainsKey("length") && body["length"] != null ? Convert.ToInt32(body["length"]) : 11500;
+                    byte[] full = NativeHid.ReadFullProfile(devPath, slot, len);
+                    SendJson(resp, 200, new { ok = true, base64 = Convert.ToBase64String(full), length = full.Length });
+                }
+                else if (path == "/api/rgb/stream" && req.HttpMethod == "POST")
+                {
+                    var body = ReadJsonBody(req);
+                    string devPath = Convert.ToString(body["path"]);
+                    string mode = Convert.ToString(body["mode"]);
+                    int br = body.ContainsKey("brightness") ? Convert.ToInt32(body["brightness"]) : 100;
+                    int sp = body.ContainsKey("speed") ? Convert.ToInt32(body["speed"]) : 50;
+                    byte pr = body.ContainsKey("r") ? Convert.ToByte(body["r"]) : (byte)255;
+                    byte pg = body.ContainsKey("g") ? Convert.ToByte(body["g"]) : (byte)85;
+                    byte pb = body.ContainsKey("b") ? Convert.ToByte(body["b"]) : (byte)0;
+                    var keys = body["keys"] as ArrayList;
+                    byte[] hids = new byte[keys.Count];
+                    double[] cols = new double[keys.Count];
+                    for (int i = 0; i < keys.Count; i++)
+                    {
+                        var k = keys[i] as Dictionary<string, object>;
+                        hids[i] = Convert.ToByte(k["hid"]);
+                        cols[i] = Convert.ToDouble(k["col"]);
+                    }
+                    NativeHid.StartRgbAnimation(devPath, mode, br, sp, pr, pg, pb, hids, cols);
+                    SendJson(resp, 200, new { ok = true, message = "Native tray RGB stream started (" + mode + " @ 25 FPS)" });
+                }
+                else if (path == "/api/rgb/stop" && req.HttpMethod == "POST")
+                {
+                    NativeHid.StopRgbAnimation();
+                    SendJson(resp, 200, new { ok = true, message = "RGB stream stopped" });
+                }
+                else
+                {
+                    string rel = Uri.UnescapeDataString(path.TrimStart('/'));
+                    if (string.IsNullOrWhiteSpace(rel)) rel = "index.html";
+                    string full = Path.GetFullPath(Path.Combine(_root, rel.Replace('/', '\\')));
+                    if (full.StartsWith(_root, StringComparison.OrdinalIgnoreCase) && File.Exists(full))
+                    {
+                        string ext = Path.GetExtension(full);
+                        string mime;
+                        resp.ContentType = MimeTypes.TryGetValue(ext, out mime) ? mime : "application/octet-stream";
+                        resp.Headers.Add("Cache-Control", "no-cache");
+                        byte[] bytes = File.ReadAllBytes(full);
+                        resp.ContentLength64 = bytes.Length;
+                        resp.OutputStream.Write(bytes, 0, bytes.Length);
+                    }
+                    else
+                    {
+                        resp.StatusCode = 404;
+                        byte[] nf = Encoding.UTF8.GetBytes("404 Not Found: " + rel);
+                        resp.ContentLength64 = nf.Length;
+                        resp.OutputStream.Write(nf, 0, nf.Length);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                try { SendJson(resp, 500, new { ok = false, error = ex.Message }); } catch { }
+            }
+            finally
+            {
+                try { resp.OutputStream.Close(); } catch { }
+            }
+        }
+    }
+
+    public class TrayPopupForm : Form
+    {
+        private readonly string _url;
+        private readonly Action _onExit;
+        private readonly Label _lblDevice;
+        private readonly Label _lblRgb;
+        private readonly CheckBox _chkStartup;
+
+        private const string StartupRegKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        private const string AppName = "Apexility";
+
+        public TrayPopupForm(string url, Action onExit)
+        {
+            _url = url;
+            _onExit = onExit;
+
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            TopMost = true;
+            StartPosition = FormStartPosition.Manual;
+            Size = new Size(300, 268);
+            BackColor = Color.FromArgb(17, 19, 24);
+            ForeColor = Color.FromArgb(243, 245, 248);
+            Font = new Font("Segoe UI", 9.5f, FontStyle.Regular);
+            DoubleBuffered = true;
+
+            // Top orange accent strip
+            var accent = new Panel { Dock = DockStyle.Top, Height = 3, BackColor = Color.FromArgb(255, 85, 0) };
+            Controls.Add(accent);
+
+            // Header
+            var lblTitle = new Label
+            {
+                Text = "APEXILITY",
+                Font = new Font("Segoe UI", 12f, FontStyle.Bold),
+                ForeColor = Color.White,
+                Location = new Point(16, 14),
+                AutoSize = true
+            };
+            var lblTag = new Label
+            {
+                Text = "LOCAL HID BRIDGE · ONLINE",
+                Font = new Font("Consolas", 7.5f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(34, 211, 122),
+                Location = new Point(17, 36),
+                AutoSize = true
+            };
+            Controls.Add(lblTitle);
+            Controls.Add(lblTag);
+
+            // Status card
+            var card = new Panel
+            {
+                Location = new Point(16, 58),
+                Size = new Size(268, 66),
+                BackColor = Color.FromArgb(24, 27, 35)
+            };
+            var lblUrl = new Label
+            {
+                Text = "Server:  " + _url.TrimEnd('/'),
+                Font = new Font("Consolas", 8.2f),
+                ForeColor = Color.FromArgb(165, 175, 190),
+                Location = new Point(10, 8),
+                AutoSize = true
+            };
+            _lblDevice = new Label
+            {
+                Text = "Device:  Scanning...",
+                Font = new Font("Consolas", 8.2f),
+                ForeColor = Color.FromArgb(230, 236, 245),
+                Location = new Point(10, 26),
+                Size = new Size(248, 16),
+                AutoEllipsis = true
+            };
+            _lblRgb = new Label
+            {
+                Text = "RGB FX:  Idle",
+                Font = new Font("Consolas", 8.2f),
+                ForeColor = Color.FromArgb(0, 210, 255),
+                Location = new Point(10, 44),
+                Size = new Size(248, 16),
+                AutoEllipsis = true
+            };
+            card.Controls.Add(lblUrl);
+            card.Controls.Add(_lblDevice);
+            card.Controls.Add(_lblRgb);
+            Controls.Add(card);
+
+            // Open Web UI primary button
+            var btnOpen = MakeButton("Open Apexility Web UI", new Point(16, 134), new Size(268, 34), Color.FromArgb(255, 85, 0), Color.FromArgb(11, 12, 14), true);
+            btnOpen.Click += (s, e) => { OpenBrowser(); Hide(); };
+            Controls.Add(btnOpen);
+
+            // Stop RGB button
+            var btnStopRgb = MakeButton("Stop RGB Animation", new Point(16, 174), new Size(130, 30), Color.FromArgb(30, 34, 43), Color.FromArgb(230, 235, 242), false);
+            btnStopRgb.Click += (s, e) => { NativeHid.StopRgbAnimation(); RefreshStatus(); };
+            Controls.Add(btnStopRgb);
+
+            // Exit button
+            var btnExit = MakeButton("Exit Bridge", new Point(154, 174), new Size(130, 30), Color.FromArgb(65, 24, 28), Color.FromArgb(252, 165, 165), false);
+            btnExit.Click += (s, e) => { _onExit(); };
+            Controls.Add(btnExit);
+
+            // Start with Windows checkbox
+            _chkStartup = new CheckBox
+            {
+                Text = "Start Apexility with Windows",
+                Location = new Point(18, 216),
+                AutoSize = true,
+                ForeColor = Color.FromArgb(154, 163, 178),
+                Font = new Font("Segoe UI", 8.5f),
+                Checked = IsStartupEnabled()
+            };
+            _chkStartup.CheckedChanged += (s, e) => SetStartup(_chkStartup.Checked);
+            Controls.Add(_chkStartup);
+
+            var lblHint = new Label
+            {
+                Text = "Close Firefox anytime — RGB keeps running here.",
+                Location = new Point(16, 244),
+                AutoSize = true,
+                ForeColor = Color.FromArgb(101, 110, 125),
+                Font = new Font("Segoe UI", 7.8f)
+            };
+            Controls.Add(lblHint);
+
+            Deactivate += (s, e) => Hide();
+            Paint += (s, e) =>
+            {
+                using (var pen = new Pen(Color.FromArgb(52, 58, 72), 1))
+                {
+                    e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+                }
+            };
+
+            NativeHid.StatusChanged += () =>
+            {
+                if (IsHandleCreated && !IsDisposed)
+                {
+                    try { BeginInvoke((Action)RefreshStatus); } catch { }
+                }
+            };
+        }
+
+        private Button MakeButton(string text, Point loc, Size size, Color bg, Color fg, bool bold)
+        {
+            var b = new Button
+            {
+                Text = text,
+                Location = loc,
+                Size = size,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = bg,
+                ForeColor = fg,
+                Font = new Font("Segoe UI", 9f, bold ? FontStyle.Bold : FontStyle.Regular),
+                Cursor = Cursors.Hand
+            };
+            b.FlatAppearance.BorderColor = Color.FromArgb(55, 62, 76);
+            b.FlatAppearance.BorderSize = bold ? 0 : 1;
+            return b;
+        }
+
+        public void OpenBrowser()
+        {
+            try { Process.Start(new ProcessStartInfo(_url) { UseShellExecute = true }); } catch { }
+        }
+
+        public void RefreshStatus()
+        {
+            _lblDevice.Text = "Device:  " + NativeHid.LastDeviceName;
+            _lblRgb.Text = "RGB FX:  " + NativeHid.ActiveRgbMode;
+        }
+
+        public void ShowNearTray()
+        {
+            RefreshStatus();
+            var wa = Screen.PrimaryScreen.WorkingArea;
+            Location = new Point(wa.Right - Width - 12, wa.Bottom - Height - 12);
+            Show();
+            Activate();
+        }
+
+        private static bool IsStartupEnabled()
+        {
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(StartupRegKey, false))
+                    return key != null && key.GetValue(AppName) != null;
+            }
+            catch { return false; }
+        }
+
+        private static void SetStartup(bool enable)
+        {
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(StartupRegKey, true))
+                {
+                    if (key == null) return;
+                    if (enable) key.SetValue(AppName, "\"" + Application.ExecutablePath + "\" --minimized");
+                    else key.DeleteValue(AppName, false);
+                }
+            }
+            catch { }
+        }
+    }
+
+    static class Program
+    {
+        private static Icon CreateApexilityIcon()
+        {
+            using (var bmp = new Bitmap(32, 32))
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var path = new GraphicsPath())
+                {
+                    int r = 7;
+                    path.AddArc(1, 1, r * 2, r * 2, 180, 90);
+                    path.AddArc(31 - r * 2, 1, r * 2, r * 2, 270, 90);
+                    path.AddArc(31 - r * 2, 31 - r * 2, r * 2, r * 2, 0, 90);
+                    path.AddArc(1, 31 - r * 2, r * 2, r * 2, 90, 90);
+                    path.CloseFigure();
+                    using (var brush = new LinearGradientBrush(new Rectangle(0, 0, 32, 32), Color.FromArgb(255, 110, 26), Color.FromArgb(255, 58, 0), 45f))
+                        g.FillPath(brush, path);
+                }
+                using (var pen = new Pen(Color.FromArgb(11, 12, 14), 3.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                {
+                    g.DrawLines(pen, new[] { new PointF(9.5f, 23f), new PointF(16f, 8.5f), new PointF(22.5f, 23f) });
+                    g.DrawLine(pen, new PointF(11.8f, 18.2f), new PointF(20.2f, 18.2f));
+                }
+                return Icon.FromHandle(bmp.GetHicon());
+            }
+        }
+
+        [STAThread]
+        static void Main(string[] args)
+        {
+            bool createdNew;
+            using (var mutex = new Mutex(true, "Apexility_Local_HID_Bridge_SingleInstance", out createdNew))
+            {
+                if (!createdNew)
+                {
+                    // Already running in the tray — just open the web UI!
+                    try { Process.Start(new ProcessStartInfo("http://localhost:8080/") { UseShellExecute = true }); } catch { }
+                    return;
+                }
+
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+
+                string exeDir = AppDomain.CurrentDomain.BaseDirectory;
+                var server = new BridgeServer(exeDir, 8080);
+                try
+                {
+                    server.Start();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Could not start Apexility on http://localhost:8080/.\n\n" + ex.Message, "Apexility", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+
+                // Background initial device scan for tray label
+                ThreadPool.QueueUserWorkItem(_ => { try { NativeHid.EnumerateDevices(0x1038); } catch { } });
+
+                NotifyIcon tray = null;
+                TrayPopupForm popup = null;
+
+                Action exitApp = () =>
+                {
+                    if (popup != null) { try { popup.Close(); } catch { } }
+                    if (tray != null) { tray.Visible = false; tray.Dispose(); }
+                    server.Stop();
+                    Application.Exit();
+                };
+
+                popup = new TrayPopupForm(server.Url, exitApp);
+
+                var menu = new ContextMenuStrip();
+                menu.Items.Add("Open Apexility Web UI", null, (s, e) => popup.OpenBrowser());
+                menu.Items.Add("Show Tray Panel", null, (s, e) => popup.ShowNearTray());
+                menu.Items.Add("Stop RGB Animation", null, (s, e) => NativeHid.StopRgbAnimation());
+                menu.Items.Add(new ToolStripSeparator());
+                menu.Items.Add("Exit Apexility", null, (s, e) => exitApp());
+
+                tray = new NotifyIcon
+                {
+                    Icon = CreateApexilityIcon(),
+                    Text = "Apexility — SteelSeries HID Bridge (localhost:8080)",
+                    Visible = true,
+                    ContextMenuStrip = menu
+                };
+
+                tray.MouseClick += (s, e) =>
+                {
+                    if (e.Button == MouseButtons.Left)
+                    {
+                        if (popup.Visible) popup.Hide();
+                        else popup.ShowNearTray();
+                    }
+                };
+
+                bool minimized = args != null && Array.Exists(args, a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
+                if (!minimized)
+                {
+                    popup.OpenBrowser();
+                }
+
+                Application.Run();
+            }
+        }
+    }
+}

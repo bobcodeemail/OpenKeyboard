@@ -6,8 +6,9 @@ A lightweight, Wootility-style web configurator for **SteelSeries Apex Pro** mag
 
 1. **Unzip** this folder anywhere (e.g. `Desktop\Apexility` or `E:\Apexility`).
 2. **Exit SteelSeries GG** from the system tray (so GG doesn't overwrite your RGB or lock the USB interface).
-3. Double-click **`start.bat`** — it launches the local web server + Win32 USB HID Bridge on `http://localhost:8080` and opens your browser automatically.
-4. Click **Connect USB** and select your SteelSeries Apex Pro keyboard.
+3. Double-click **`Apexility.exe`** — it runs silently in the **Windows System Tray** (zero console window!), starts the local web server + Win32 USB HID Bridge on `http://localhost:8080`, and opens your browser automatically.
+4. Click the orange **Apexility** icon in your system tray anytime to see device/RGB status, reopen the web UI, toggle **Start with Windows**, stop animated RGB, or exit.
+5. In the browser, click **Connect USB** and select your SteelSeries Apex Pro keyboard.
 
 ## Features
 

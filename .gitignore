@@ -1,4 +1,5 @@
 dist/
+Apexility.exe
 *.pcapng
 *.log
 .DS_Store

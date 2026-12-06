@@ -11,7 +11,7 @@ if (Test-Path $ZipPath) { Remove-Item -Force $ZipPath }
 New-Item -ItemType Directory -Path $PackDir -Force | Out-Null
 
 # Copy only clean runtime files (no dist/, no .git/, no temp files)
-$Items = @('index.html', 'serve.ps1', 'start.bat', 'README.md', 'styles', 'src')
+$Items = @('Apexility.exe', 'index.html', 'README.md', 'styles', 'src')
 foreach ($item in $Items) {
     $srcPath = Join-Path $Root $item
     if (Test-Path $srcPath) {
