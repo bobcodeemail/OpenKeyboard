@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Net;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -783,13 +784,36 @@ namespace Apexility
                     string rel = Uri.UnescapeDataString(path.TrimStart('/'));
                     if (string.IsNullOrWhiteSpace(rel)) rel = "index.html";
                     string full = Path.GetFullPath(Path.Combine(_root, rel.Replace('/', '\\')));
+                    byte[] bytes = null;
+
+                    // 1. Dev mode: serve from local disk if present alongside exe
                     if (full.StartsWith(_root, StringComparison.OrdinalIgnoreCase) && File.Exists(full))
                     {
-                        string ext = Path.GetExtension(full);
+                        bytes = File.ReadAllBytes(full);
+                    }
+                    else
+                    {
+                        // 2. Standalone single-EXE mode: serve embedded web assets directly from assembly resources!
+                        string resName = "web." + rel.Replace('/', '.').Replace('\\', '.');
+                        using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resName))
+                        {
+                            if (stream != null)
+                            {
+                                using (var ms = new MemoryStream())
+                                {
+                                    stream.CopyTo(ms);
+                                    bytes = ms.ToArray();
+                                }
+                            }
+                        }
+                    }
+
+                    if (bytes != null)
+                    {
+                        string ext = Path.GetExtension(rel);
                         string mime;
                         resp.ContentType = MimeTypes.TryGetValue(ext, out mime) ? mime : "application/octet-stream";
                         resp.Headers.Add("Cache-Control", "no-cache");
-                        byte[] bytes = File.ReadAllBytes(full);
                         resp.ContentLength64 = bytes.Length;
                         resp.OutputStream.Write(bytes, 0, bytes.Length);
                     }

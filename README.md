@@ -2,12 +2,12 @@
 
 A lightweight, Wootility-style web configurator for **SteelSeries Apex Pro** magnetic keyboards — works in **Firefox, Chrome, Edge, Opera, and any modern browser** on Windows with **zero dependencies** (no Python, no Node.js, no SteelSeries GG required).
 
-## Quick Start (Windows)
+## Quick Start (Windows — Single File!)
 
-1. **Unzip** this folder anywhere (e.g. `Desktop\Apexility` or `E:\Apexility`).
+1. Download **`Apexility.exe`** from [Releases](https://github.com/bobcodeemail/apexility/releases/latest) — no zip, no installer, no dependencies!
 2. **Exit SteelSeries GG** from the system tray (so GG doesn't overwrite your RGB or lock the USB interface).
-3. Double-click **`Apexility.exe`** — it runs silently in the **Windows System Tray** (zero console window!), starts the local web server + Win32 USB HID Bridge on `http://localhost:8080`, and opens your browser automatically.
-4. Click the orange **Apexility** icon in your system tray anytime to see device/RGB status, reopen the web UI, toggle **Start with Windows**, stop animated RGB, or exit.
+3. Double-click **`Apexility.exe`** — it runs silently in the **Windows System Tray**, serves the embedded web configurator on `http://localhost:8080`, and opens your browser automatically.
+4. Click the orange **Apexility** icon in your system tray anytime to see live device/RGB status, reopen the web UI, toggle **Start with Windows**, stop animated RGB, or exit.
 5. In the browser, click **Connect USB** and select your SteelSeries Apex Pro keyboard.
 
 ## Features
