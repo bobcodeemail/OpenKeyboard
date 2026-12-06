@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apexility — Web Configurator for SteelSeries Apex Pro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <rect x="2" y="2" width="20" height="20" rx="5" fill="url(#brandGrad)" />
+              <path d="M7.5 16.5L12 6.5L16.5 16.5M9.2 13.3H14.8" stroke="#0B0C0E" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+              <defs>
+                <linearGradient id="brandGrad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#FF6B1A" />
+                  <stop offset="1" stop-color="#FF3D00" />
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">APEXILITY</span>
+            <span class="brand-tag">OMNIPOINT WEB CONFIGURATOR</span>
+          </div>
+        </div>
+
+        <div class="divider-v"></div>
+
+        <!-- Model Switcher -->
+        <div class="model-selector-wrap">
+          <label for="modelSelect" class="micro-label">KEYBOARD</label>
+          <select id="modelSelect" class="select-pill" aria-label="Select SteelSeries Apex Pro Model">
+            <option value="apex_pro_tkl">Apex Pro TKL (2023)</option>
+            <option value="apex_pro_mini">Apex Pro Mini (60%)</option>
+            <option value="apex_pro_full">Apex Pro Full-Size</option>
+          </select>
+        </div>
+
+        <!-- Profile Switcher -->
+        <div class="profile-bar" id="profileBar" role="tablist" aria-label="Onboard Profiles"></div>
+      </div>
+
+      <div class="topbar-right">
+        <div id="connectionBadge" class="conn-badge demo" title="Connection status">
+          <span class="conn-dot"></span>
+          <span id="connectionLabel">Demo Mode</span>
+        </div>
+
+        <button id="btnConnectHid" class="btn btn-secondary" title="Connect a SteelSeries Apex Pro via WebHID">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v10m0 0l3-3m-3 3l-3-3M5 12v4a2 2 0 002 2h10a2 2 0 002-2v-4" />
+            <circle cx="12" cy="21" r="1" />
+          </svg>
+          <span id="btnConnectText">Connect USB</span>
+        </button>
+
+        <button id="btnSaveKeyboard" class="btn btn-primary" title="Save active profile to keyboard onboard memory">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z" />
+            <polyline points="17 21 17 13 7 13 7 21" />
+            <polyline points="7 3 7 8 15 8" />
+          </svg>
+          <span>Save to Keyboard</span>
+          <span id="dirtyDot" class="dirty-dot hidden"></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Left Navigation Rail -->
+      <nav class="nav-rail" aria-label="Configuration Sections">
+        <button class="nav-item active" data-tab="actuation">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" />
+            <line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" />
+            <line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" />
+            <line x1="1" y1="14" x2="7" y2="14" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="17" y1="16" x2="23" y2="16" />
+          </svg>
+          <span>Actuation</span>
+        </button>
+
+        <button class="nav-item" data-tab="rapid_trigger">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+          </svg>
+          <span>Rapid Trigger</span>
+        </button>
+
+        <button class="nav-item" data-tab="socd">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="17 1 21 5 17 9" /><path d="M3 11V9a4 4 0 014-4h14" />
+            <polyline points="7 23 3 19 7 15" /><path d="M21 13v2a4 4 0 01-4 4H3" />
+          </svg>
+          <span>Rapid Tap</span>
+        </button>
+
+        <button class="nav-item" data-tab="rgb">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5" />
+            <line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" />
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+            <line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" />
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+          </svg>
+          <span>RGB</span>
+        </button>
+
+        <button class="nav-item" data-tab="profiles">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" />
+            <rect x="14" y="14" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" />
+          </svg>
+          <span>Presets</span>
+        </button>
+
+        <div class="nav-spacer"></div>
+
+        <button class="nav-item" data-tab="inspector">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="4 17 10 11 4 5" /><line x1="12" y1="19" x2="20" y2="19" />
+          </svg>
+          <span>WebHID Log</span>
+        </button>
+      </nav>
+
+      <!-- Center Content: Keyboard Canvas + Bottom Inspector Panel -->
+      <main class="main-stage">
+        <!-- Keyboard Stage -->
+        <section class="keyboard-stage">
+          <div class="stage-toolbar">
+            <div class="selection-tools">
+              <span class="selection-count" id="selectionSummary">0 keys selected</span>
+              <div class="quick-select-group">
+                <button class="chip-btn" data-select="wasd">WASD</button>
+                <button class="chip-btn" data-select="gaming">FPS Cluster</button>
+                <button class="chip-btn" data-select="all_omni">All OmniPoint</button>
+                <button class="chip-btn" data-select="modifiers">Modifiers</button>
+                <button class="chip-btn" data-select="none">Clear</button>
+              </div>
+            </div>
+
+            <div class="stage-right-tools">
+              <div class="legend">
+                <span class="legend-item"><span class="legend-swatch fast"></span>0.1mm Hair</span>
+                <span class="legend-item"><span class="legend-swatch mid"></span>1.8mm Balanced</span>
+                <span class="legend-item"><span class="legend-swatch deep"></span>3.8mm Deep</span>
+                <span class="legend-item"><span class="legend-rt-pip"></span>Rapid Trigger</span>
+              </div>
+              <label class="toggle-inline" title="Highlight keys live as you press them on your physical keyboard">
+                <input type="checkbox" id="liveKeyTestToggle" checked />
+                <span class="toggle-track"></span>
+                <span>Live Key Test</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Interactive Keyboard Chassis -->
+          <div class="keyboard-viewport" id="keyboardViewport">
+            <div class="keyboard-chassis" id="keyboardChassis">
+              <!-- Rendered dynamically by keyboardView.js -->
+            </div>
+            <div id="marqueeBox" class="marquee-box hidden"></div>
+          </div>
+
+          <div class="stage-hint">
+            <span>Tip: Click a key, <kbd>Shift</kbd>+Click to multi-select, or <strong>drag across keys</strong> to marquee-select. Only OmniPoint magnetic keys support variable actuation &amp; Rapid Trigger.</span>
+          </div>
+        </section>
+
+        <!-- Bottom Config Panel -->
+        <section class="control-deck" id="controlDeck">
+          <!-- Left: Active Tab Controls -->
+          <div class="deck-primary" id="deckPrimary">
+            <!-- Dynamically populated per active tab -->
+          </div>
+
+          <!-- Right: Live OmniPoint Switch Visualizer -->
+          <aside class="deck-visualizer">
+            <div class="vis-header">
+              <div>
+                <h3 class="vis-title">OmniPoint Switch Telemetry</h3>
+                <p class="vis-subtitle" id="visTargetLabel">Showing selected key / global preview</p>
+              </div>
+              <span id="visStatePill" class="state-pill idle">RELEASED</span>
+            </div>
+
+            <div class="vis-body">
+              <!-- Cross-section switch diagram + interactive press slider -->
+              <div class="switch-sim-col">
+                <canvas id="switchCanvas" width="150" height="210" aria-label="OmniPoint switch cross-section"></canvas>
+                <div class="sim-controls">
+                  <label class="micro-label" for="simTravelSlider">TEST PRESS DEPTH</label>
+                  <input type="range" id="simTravelSlider" min="0" max="4.0" step="0.05" value="0" class="range-slider" />
+                  <div class="sim-readout">
+                    <span id="simTravelValue" class="mono">0.00 mm</span>
+                    <button id="btnSimTap" class="chip-btn">Simulate Tap</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Live Travel & Rapid Trigger Waveform -->
+              <div class="wave-col">
+                <div class="wave-header">
+                  <span class="micro-label">REAL-TIME TRAVEL GRAPH</span>
+                  <span class="mono wave-metrics" id="waveMetrics">Act: 1.0mm · RT: Off</span>
+                </div>
+                <canvas id="waveCanvas" width="320" height="175" aria-label="Real-time key travel waveform"></canvas>
+                <div class="wave-legend">
+                  <span><i class="dot-act"></i>Actuation</span>
+                  <span><i class="dot-rt"></i>RT Reset / Re-trigger</span>
+                  <span><i class="dot-travel"></i>Key Stem</span>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Local HID Bridge Device Picker Modal (Firefox / Any Browser) -->
+  <div id="bridgeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bridgeModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="bridgeModalTitle" class="panel-title">Connect SteelSeries Keyboard</h3>
+          <p id="bridgeModalSub" class="panel-subtitle">Scanning USB HID interfaces via Local HID Bridge (works in Firefox, Chrome, Edge &amp; Safari).</p>
+        </div>
+        <button id="btnCloseBridgeModal" class="chip-btn" aria-label="Close">✕</button>
+      </div>
+
+      <div id="bridgeDeviceList" class="bridge-device-list"></div>
+
+      <div class="modal-footer" style="justify-content: space-between;">
+        <label class="toggle-inline" style="font-size:11px;">
+          <input type="checkbox" id="bridgeShowAllToggle" />
+          <span class="toggle-track"></span>
+          <span>Show all raw HID interfaces</span>
+        </label>
+        <div style="display:flex; gap:8px;">
+          <button id="btnRescanBridge" class="btn btn-secondary">Rescan USB</button>
+          <button id="btnFallbackWebHid" class="btn btn-secondary hidden">Use Browser WebHID</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden file input for profile import -->
+  <input type="file" id="importProfileInput" accept="application/json" class="hidden" />
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

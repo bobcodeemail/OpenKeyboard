@@ -1,0 +1,797 @@
+/**
+ * SteelSeries Apex Pro Dual-Transport HID Driver
+ *
+ * Supports TWO hardware transports:
+ *  1. Local HID Bridge (OpenMouse-style localhost Win32 HID bridge via serve.ps1)
+ *     -> Works in Firefox, Safari, Chrome, Edge, Zen, LibreWolf — ANY browser!
+ *  2. Browser WebHID (`navigator.hid`)
+ *     -> Native Chromium fallback when no local bridge is running.
+ */
+
+import { STEELSERIES_VID, KNOWN_PIDS, getOmniKeys } from '../models/keyboards.js';
+import {
+  APEX_PRO_MINI_TEMPLATE_B64,
+  ACTUATION_OFFSETS,
+  RAPID_TRIGGER_OFFSETS,
+} from './apexProMiniTemplate.js';
+
+const REPORT_LENGTH = 64;
+
+const UNPOPULATED_ISO_HIDS = new Set([0x31, 0x87, 0x88, 0x89, 0x8a, 0x8b]);
+
+/**
+ * Convert actuation depth (0.1mm .. 4.0mm) <-> raw Apex Pro Mini Hall-sensor byte
+ * Calibrated from Config 1-5 in startup.pcapng:
+ *   0.9mm = 50 (0x32), 1.2mm = 64 (0x40), 1.8mm = 97 (0x61), 3.7mm = 209 (0xD1)
+ */
+function actuationMmToRaw(mm) {
+  const clamped = Math.max(0.1, Math.min(4.0, mm));
+  return Math.max(6, Math.min(230, Math.round(clamped * 56.5)));
+}
+
+function actuationRawToMm(raw) {
+  const mm = Math.round((raw / 56.5) * 10) / 10;
+  return Math.max(0.1, Math.min(4.0, mm));
+}
+
+function releaseByteForActuation(actRaw) {
+  const hyst = Math.max(2, Math.min(8, Math.round(actRaw * 0.06)));
+  return Math.max(2, actRaw - hyst);
+}
+
+/**
+ * Build exact 513B Feature Report for Live Rapid Trigger Sensitivity (0x38 0x65 0x44)
+ */
+function buildLiveRtSensitivityFrame(modelId, profile) {
+  const omniKeys = getOmniKeys(modelId);
+  const cfgByHid = new Map();
+  for (const keyDef of omniKeys) {
+    const cfg = profile.keys[keyDef.code] || profile.defaults;
+    cfgByHid.set(keyDef.hid, cfg);
+    if (keyDef.hid === 0x65) cfgByHid.set(0xe7, cfg);
+  }
+
+  const frame = new Uint8Array(512);
+  frame[0] = 0x38;
+  frame[1] = 0x65;
+  frame[2] = APEX_PRO_MINI_68_TABLE.length; // 0x44 (68)
+  APEX_PRO_MINI_68_TABLE.forEach((hidCode, idx) => {
+    let sByte;
+    if (UNPOPULATED_ISO_HIDS.has(hidCode)) {
+      sByte = 0x02;
+    } else {
+      const cfg = cfgByHid.get(hidCode);
+      sByte = cfg
+        ? Math.max(1, Math.min(40, Math.round((cfg.rtSensitivity || 0.2) * 10)))
+        : 0x02;
+    }
+    frame[3 + idx * 2] = hidCode & 0xff;
+    frame[4 + idx * 2] = sByte & 0xff;
+  });
+  return frame;
+}
+
+/**
+ * Exact STM32 Hardware 32-bit Word CRC32 (poly 0x04C11DB7, init 0xFFFFFFFF, no xorOut)
+ * verified against SteelSeries Apex Pro Mini (1038:161E) onboard profile blobs.
+ */
+function computeStm32Crc32(buf, start = 2, end = 11298) {
+  let crc = 0xffffffff;
+  for (let i = start; i + 4 <= end; i += 4) {
+    const word =
+      (buf[i] | (buf[i + 1] << 8) | (buf[i + 2] << 16) | (buf[i + 3] << 24)) >>> 0;
+    crc = (crc ^ word) >>> 0;
+    for (let k = 0; k < 32; k++) {
+      if ((crc & 0x80000000) !== 0) {
+        crc = (((crc << 1) >>> 0) ^ 0x04c11db7) >>> 0;
+      } else {
+        crc = (crc << 1) >>> 0;
+      }
+    }
+  }
+  return crc >>> 0;
+}
+
+function decodeBase64Bytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/**
+ * Exact 68-key (0x44) OmniPoint HID table captured from SteelSeries GG
+ * for Apex Pro Mini (1038:161E). Firmware requires this exact sorted table.
+ */
+const APEX_PRO_MINI_68_TABLE = [
+  0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
+  0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b,
+  0x1c, 0x1d, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27,
+  0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x2e, 0x2f, 0x30, 0x31, 0x32, 0x33,
+  0x34, 0x36, 0x37, 0x38, 0x39, 0x64, 0x87, 0x88, 0x89, 0x8a, 0x8b, 0xe0,
+  0xe1, 0xe2, 0xe3, 0xe4, 0xe5, 0xe6, 0xe7, 0xf0,
+];
+const DEFAULT_BRIDGE_URL =
+  typeof window !== 'undefined' && window.location.protocol.startsWith('http')
+    ? window.location.origin
+    : 'http://localhost:8080';
+
+function toHex(bytes, maxLen = 28) {
+  const arr = Array.from(bytes.slice(0, maxLen))
+    .map((b) => b.toString(16).padStart(2, '0').toUpperCase());
+  return arr.join(' ') + (bytes.length > maxLen ? ` ... (+${bytes.length - maxLen}B)` : '');
+}
+
+export class SteelSeriesHidDriver {
+  constructor() {
+    this.bridgeUrl = DEFAULT_BRIDGE_URL;
+    this.bridgeAvailable = false;
+    this.bridgeInfo = null;
+
+    // Active connection state
+    this.transport = null; // 'bridge' | 'webhid' | null
+    this.device = null; // WebHID HIDDevice when transport === 'webhid'
+    this.bridgeDevice = null; // Bridge device descriptor when transport === 'bridge'
+
+    this.reportId = 0x00;
+    this.useFeatureReport = true;
+    this.logs = [];
+    this.listeners = new Set();
+
+    if (typeof navigator !== 'undefined' && navigator.hid) {
+      navigator.hid.addEventListener('disconnect', (ev) => {
+        if (this.device && ev.device === this.device) {
+          this.log('warn', `USB device disconnected: ${this.device.productName}`);
+          this.device = null;
+          this.transport = null;
+          this.emit();
+        }
+      });
+    }
+  }
+
+  get isWebHidSupported() {
+    return typeof navigator !== 'undefined' && 'hid' in navigator;
+  }
+
+  get isConnected() {
+    if (this.transport === 'bridge') return Boolean(this.bridgeDevice);
+    if (this.transport === 'webhid') return Boolean(this.device && this.device.opened);
+    return false;
+  }
+
+  get connectedName() {
+    if (this.transport === 'bridge' && this.bridgeDevice) {
+      return this.bridgeDevice.productName || 'SteelSeries Apex Pro';
+    }
+    if (this.transport === 'webhid' && this.device) {
+      return this.device.productName || 'SteelSeries Apex Pro';
+    }
+    return null;
+  }
+
+  subscribe(fn) {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  emit() {
+    for (const fn of this.listeners) fn(this);
+  }
+
+  log(dir, message) {
+    const now = new Date();
+    const time = now.toTimeString().slice(0, 8);
+    this.logs.push({ time, dir, message });
+    if (this.logs.length > 200) this.logs.shift();
+    this.emit();
+  }
+
+  clearLogs() {
+    this.logs = [];
+    this.emit();
+  }
+
+  /**
+   * Probe the OpenMouse-style Local HID Bridge (works in Firefox & all browsers)
+   */
+  async probeBridge(customUrl) {
+    if (customUrl) this.bridgeUrl = customUrl.replace(/\/+$/, '');
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 1600);
+      const res = await fetch(`${this.bridgeUrl}/api/bridge/status`, {
+        method: 'GET',
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (data && data.ok) {
+        this.bridgeAvailable = true;
+        this.bridgeInfo = data;
+        this.log('info', `Local HID Bridge detected (${data.name} v${data.version} · ${data.platform}). Firefox USB ready!`);
+        this.emit();
+        return true;
+      }
+    } catch {
+      this.bridgeAvailable = false;
+      this.bridgeInfo = null;
+      this.emit();
+    }
+    return false;
+  }
+
+  /**
+   * List connected SteelSeries HID interfaces via the Local HID Bridge
+   */
+  async listBridgeDevices(vid = STEELSERIES_VID) {
+    const res = await fetch(`${this.bridgeUrl}/api/hid/devices?vid=${vid}`);
+    if (!res.ok) throw new Error(`Bridge device scan failed (HTTP ${res.status})`);
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'Bridge scan error');
+
+    const devices = Array.isArray(data.devices) ? data.devices : [];
+    return devices.map((d) => {
+      const known = KNOWN_PIDS[d.productId];
+      const isVendor = d.usagePage >= 0xff00;
+      return {
+        ...d,
+        pidHex: `0x${d.productId.toString(16).padStart(4, '0').toUpperCase()}`,
+        usagePageHex: `0x${d.usagePage.toString(16).padStart(4, '0').toUpperCase()}`,
+        usageHex: `0x${d.usage.toString(16).padStart(2, '0').toUpperCase()}`,
+        knownName: known ? known.name : null,
+        detectedModelId: known ? known.modelId : null,
+        isVendor,
+      };
+    });
+  }
+
+  /**
+   * Connect to a specific HID interface returned by listBridgeDevices()
+   */
+  connectBridgeDevice(dev) {
+    this.device = null;
+    this.bridgeDevice = dev;
+    this.transport = 'bridge';
+
+    // Pick best report type from HIDP_CAPS (Apex Pro Mini 0x161E uses 513B Feature Reports!)
+    if (dev.featureReportLength >= 512) {
+      this.useFeatureReport = true;
+    } else if (dev.outputReportLength === 65 || dev.outputReportLength === 64) {
+      this.useFeatureReport = false;
+    } else if (dev.featureReportLength > 0) {
+      this.useFeatureReport = true;
+    } else if (dev.outputReportLength > 0) {
+      this.useFeatureReport = false;
+    }
+    this.reportId = 0x00;
+
+    this.log(
+      'info',
+      `Bridge connected: ${dev.productName || 'SteelSeries Device'} (PID ${dev.pidHex}, UsagePage ${dev.usagePageHex}, Feat ${dev.featureReportLength}B / Out ${dev.outputReportLength}B)`
+    );
+    this.emit();
+
+    return {
+      detectedModelId: dev.detectedModelId,
+      productName: dev.productName || dev.knownName || 'SteelSeries Apex Pro',
+    };
+  }
+
+  /**
+   * Connect via native Chromium WebHID API
+   */
+  async connectWebHid() {
+    if (!this.isWebHidSupported) {
+      throw new Error('Browser WebHID is unavailable here. Start serve.ps1 / start.bat to use the Local HID Bridge in Firefox.');
+    }
+
+    this.log('info', 'Requesting SteelSeries HID device via WebHID (VID 0x1038)...');
+    const devices = await navigator.hid.requestDevice({
+      filters: [{ vendorId: STEELSERIES_VID }],
+    });
+
+    if (!devices || devices.length === 0) {
+      this.log('warn', 'No device selected in browser picker.');
+      return null;
+    }
+
+    const preferred =
+      devices.find((d) => d.collections.some((c) => c.usagePage >= 0xff00)) || devices[0];
+
+    if (!preferred.opened) {
+      await preferred.open();
+    }
+
+    this.bridgeDevice = null;
+    this.device = preferred;
+    this.transport = 'webhid';
+
+    const vendorCol = preferred.collections.find((c) => c.usagePage >= 0xff00);
+    if (vendorCol) {
+      if (vendorCol.featureReports && vendorCol.featureReports.length > 0) {
+        this.reportId = vendorCol.featureReports[0].reportId;
+        this.useFeatureReport = true;
+      } else if (vendorCol.outputReports && vendorCol.outputReports.length > 0) {
+        this.reportId = vendorCol.outputReports[0].reportId;
+        this.useFeatureReport = false;
+      }
+    }
+
+    const pidHex = `0x${preferred.productId.toString(16).padStart(4, '0').toUpperCase()}`;
+    const known = KNOWN_PIDS[preferred.productId];
+    this.log(
+      'info',
+      `WebHID connected: ${preferred.productName || 'SteelSeries Device'} (PID ${pidHex}${known ? ` — ${known.name}` : ''})`
+    );
+
+    preferred.addEventListener('inputreport', (event) => {
+      const bytes = new Uint8Array(event.data.buffer);
+      this.log('rx', `IN [0x${event.reportId.toString(16).padStart(2, '0')}] ${toHex(bytes)}`);
+    });
+
+    this.emit();
+    return {
+      device: preferred,
+      detectedModelId: known ? known.modelId : null,
+      productName: preferred.productName || 'SteelSeries Apex Pro',
+    };
+  }
+
+  async disconnect() {
+    if (this.transport === 'webhid' && this.device) {
+      try {
+        if (this.device.opened) await this.device.close();
+      } catch {
+        // ignore close errors
+      }
+    }
+    const prevName = this.connectedName || 'device';
+    this.device = null;
+    this.bridgeDevice = null;
+    this.transport = null;
+    this.log('info', `Disconnected from ${prevName}.`);
+    this.emit();
+  }
+
+  /**
+   * Decoded from real SteelSeries Apex Pro Mini (1038:161E) USBPcap capture:
+   * Direct Per-Key RGB — 512-byte Feature Report (513B with reportId 0x00)
+   * Format: [0x40, count, hid1, R1, G1, B1, hid2, R2, G2, B2, ...]
+   */
+  buildRgbFeaturePacket(modelId, profile, liveColorMap = null) {
+    const keys = getOmniKeys(modelId);
+    const brightness = Math.max(0, Math.min(100, profile.rgb?.brightness ?? 100)) / 100;
+    const payload = new Uint8Array(512);
+
+    // Map UI keys by HID code (map ContextMenu 0x65 -> 0xE7 for Mini compatibility)
+    const entries = [];
+    const seen = new Set();
+    for (const keyDef of keys) {
+      const hidCode = keyDef.hid === 0x65 ? 0xe7 : keyDef.hid;
+      if (seen.has(hidCode)) continue;
+      seen.add(hidCode);
+
+      let hex;
+      if (liveColorMap && liveColorMap.has(keyDef.code)) {
+        hex = liveColorMap.get(keyDef.code);
+      } else {
+        hex = profile.keys[keyDef.code]?.color || profile.rgb?.primaryColor || '#ff5500';
+      }
+      const clean = (hex || '#ff5500').replace('#', '');
+      const scale = liveColorMap ? 1 : brightness; // liveColorMap already includes brightness
+      const r = Math.min(255, Math.round((parseInt(clean.slice(0, 2), 16) || 0) * scale));
+      const g = Math.min(255, Math.round((parseInt(clean.slice(2, 4), 16) || 0) * scale));
+      const b = Math.min(255, Math.round((parseInt(clean.slice(4, 6), 16) || 0) * scale));
+      entries.push({ hidCode, r, g, b });
+    }
+
+    // Sort by HID code like SteelSeries GG (0x04, 0x05, 0x06, ...)
+    entries.sort((a, b) => a.hidCode - b.hidCode);
+
+    const count = Math.min(entries.length, 120);
+    payload[0] = 0x40;
+    payload[1] = count & 0xff;
+
+    for (let idx = 0; idx < count; idx++) {
+      const e = entries[idx];
+      const off = 2 + idx * 4;
+      payload[off] = e.hidCode & 0xff;
+      payload[off + 1] = e.r & 0xff;
+      payload[off + 2] = e.g & 0xff;
+      payload[off + 3] = e.b & 0xff;
+    }
+
+    return {
+      label: `Per-Key RGB (0x40, ${count} keys, 513B Feature)`,
+      data: payload,
+      forceFeature: true,
+      targetLength: 513,
+    };
+  }
+
+  /**
+   * Read the connected keyboard's own 11,500B onboard profile blob for Read-Modify-Write flashing.
+   * Verifies the existing STM32 CRC32 first so incompatible firmware layouts are never corrupted.
+   */
+  async readFullOnboardBlob(slotByte = 0x80) {
+    const res = await fetch(`${this.bridgeUrl}/api/hid/read-profile`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: this.bridgeDevice.path, slot: slotByte, length: 11500 }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok || !data.base64) {
+      throw new Error(data.error || `Failed to read onboard slot 0x${slotByte.toString(16)}`);
+    }
+    const blob = decodeBase64Bytes(data.base64);
+    const storedCrc =
+      (blob[11298] | (blob[11299] << 8) | (blob[11300] << 16) | (blob[11301] << 24)) >>> 0;
+    const calcCrc = computeStm32Crc32(blob, 2, 11298);
+    if (storedCrc !== calcCrc) {
+      throw new Error(
+        `Safety abort: slot 0x${slotByte.toString(16)} CRC mismatch (stored 0x${storedCrc.toString(16)}, expected 0x${calcCrc.toString(16)}). This keyboard may use a different firmware profile layout.`
+      );
+    }
+    this.log(
+      'rx',
+      `Verified onboard Config ${(slotByte - 0x80) + 1} (11,500B, CRC32=0x${storedCrc.toString(16).padStart(8, '0').toUpperCase()}) for safe Read-Modify-Write.`
+    );
+    return blob;
+  }
+
+  /**
+   * Decoded from real SteelSeries Apex Pro Mini (1038:161E) USBPcap capture:
+   * Full Onboard Profile Flash Sequence (11,500B blob + STM32 CRC32 @ 0x2C22):
+   *  1. [OUT 65B]   02 01 <slot> 00 ...                (Begin profile flash: 0x80..0x84)
+   *  2. [FEAT 513B] 03 01 <slot> F4 01 offLo offHi ... (23 x 500-byte chunks)
+   *  3. [OUT 65B]   B1 00, B2 00, 34 00, 90 00         (Commit & sync)
+   *  4. [FEAT 513B] 38 62 / 38 65 / 38 66 / 40         (Live RT, Rapid Tap, RGB)
+   */
+  buildActuationPackets(modelId, profile, liveColorMap = null, baseBlob = null) {
+    const omniKeys = getOmniKeys(modelId);
+    const packets = [];
+    const slotIndex = Math.max(0, Math.min(4, profile.slot || 0));
+    const slotByte = (0x80 + slotIndex) & 0xff;
+
+    // Use live read-modify-write blob from the connected keyboard (fallback to template in Demo Mode)
+    const blob = baseBlob ? new Uint8Array(baseBlob) : decodeBase64Bytes(APEX_PRO_MINI_TEMPLATE_B64);
+
+    // Map all 68 physical slots cleanly using our decoded Apex Pro Mini flash layout:
+    //   @786..853   (0x0312): Primary Actuation (raw Hall byte: ~56.5 * mm)
+    //   @856..923   (0x0358): Actuation Release / Hysteresis
+    //   @1066..1133 (0x042A): Rapid Trigger Enable (0x00 = OFF, 0x02 = ON)
+    //   @1136..1203 (0x0470): Rapid Trigger Sensitivity (0x01 = 0.1mm .. 0x28 = 4.0mm)
+    const fallbackActRaw = actuationMmToRaw(profile.defaults?.actuation || 1.8);
+    const fallbackRtEnable = profile.defaults?.rapidTrigger ? 0x02 : 0x00;
+    const fallbackRtSens = Math.max(1, Math.min(40, Math.round((profile.defaults?.rtSensitivity || 0.2) * 10)));
+
+    // Write all 68 primary actuation & release slots (786..853 and 856..923)
+    for (let i = 0; i < 68; i++) {
+      const keyDef = omniKeys[i];
+      const cfg = keyDef ? (profile.keys[keyDef.code] || profile.defaults) : null;
+      const actRaw = cfg ? actuationMmToRaw(cfg.actuation) : fallbackActRaw;
+      const relRaw = releaseByteForActuation(actRaw);
+      blob[786 + i] = actRaw & 0xff;
+      blob[856 + i] = relRaw & 0xff;
+    }
+
+    // Write Rapid Trigger Enable (1066..1133) & Sensitivity (1136..1203)
+    for (let i = 0; i < ACTUATION_OFFSETS.length; i++) {
+      const keyDef = omniKeys[i];
+      const cfg = keyDef ? (profile.keys[keyDef.code] || profile.defaults) : null;
+      const rtEnable = cfg ? (cfg.rapidTrigger ? 0x02 : 0x00) : fallbackRtEnable;
+      const rtSens = cfg
+        ? Math.max(1, Math.min(40, Math.round((cfg.rtSensitivity || 0.2) * 10)))
+        : fallbackRtSens;
+
+      blob[RAPID_TRIGGER_OFFSETS[i]] = rtEnable & 0xff; // 1066..1133 = RT Enable
+      blob[ACTUATION_OFFSETS[i]] = rtSens & 0xff; // 1136..1203 = RT Sensitivity
+    }
+
+    // Rapid Tap (SOCD) enable byte decoded from startup.pcapng @ offset 1680 (0x0690)
+    const socdEnabled = Array.isArray(profile.socdPairs) && profile.socdPairs.some((p) => p.enabled);
+    blob[1680] = socdEnabled ? 0x01 : 0x00;
+
+    // Compute exact STM32 Hardware Word CRC32 over bytes 2..11297 and write LE @ 11298..11301
+    const crc = computeStm32Crc32(blob, 2, 11298);
+    blob[11298] = crc & 0xff;
+    blob[11299] = (crc >>> 8) & 0xff;
+    blob[11300] = (crc >>> 16) & 0xff;
+    blob[11301] = (crc >>> 24) & 0xff;
+    this.log('info', `Built 11,500B profile (STM32 CRC32=0x${crc.toString(16).padStart(8, '0').toUpperCase()})`);
+
+    // 1. Begin Onboard Profile Write [OUT 65B]: 02 01 <slotByte> (STM32 flash sector erase takes ~70ms!)
+    const beginBuf = new Uint8Array(64);
+    beginBuf[0] = 0x02;
+    beginBuf[1] = 0x01;
+    beginBuf[2] = slotByte;
+    packets.push({
+      label: `Begin Onboard Config ${slotIndex + 1} Flash (0x02 0x01 0x${slotByte.toString(16).toUpperCase()})`,
+      data: beginBuf,
+      forceFeature: false,
+      targetLength: 65,
+      readReply: true,
+      delayAfterMs: 30,
+    });
+
+    // 2. Write 23 x 500-byte chunks [FEAT 513B]: 03 01 <slotByte> F4 01 offLo offHi <500B>
+    const CHUNK_SIZE = 500; // 0x01F4
+    for (let off = 0; off < blob.length; off += CHUNK_SIZE) {
+      const chunkLen = Math.min(CHUNK_SIZE, blob.length - off);
+      const frame = new Uint8Array(512);
+      frame[0] = 0x03;
+      frame[1] = 0x01;
+      frame[2] = slotByte;
+      frame[3] = chunkLen & 0xff;
+      frame[4] = (chunkLen >>> 8) & 0xff;
+      frame[5] = off & 0xff;
+      frame[6] = (off >>> 8) & 0xff;
+      frame.set(blob.subarray(off, off + chunkLen), 7);
+      packets.push({
+        label: `Flash Chunk @0x${off.toString(16).padStart(4, '0').toUpperCase()} (${chunkLen}B)`,
+        data: frame,
+        forceFeature: true,
+        targetLength: 513,
+        delayAfterMs: 20,
+        silent: off > 0 && off < blob.length - CHUNK_SIZE,
+      });
+    }
+
+    // 3. Finalize & Reload Active Profile [OUT 65B]: B1, B2, 34, 90
+    for (const [bytes, name, waitMs] of [
+      [[0xb1], 'Finalize Stage 1 (0xB1)', 20],
+      [[0xb2], 'Finalize Stage 2 (0xB2)', 20],
+      [[0x34], 'Verify Profile (0x34)', 20],
+      [[0x90], 'Query Firmware / Sync (0x90)', 20],
+    ]) {
+      const cmd = new Uint8Array(64);
+      bytes.forEach((b, i) => { cmd[i] = b; });
+      packets.push({
+        label: name,
+        data: cmd,
+        forceFeature: false,
+        targetLength: 65,
+        readReply: true,
+        delayAfterMs: waitMs,
+      });
+    }
+
+    // 4. Push live 0x38 0x62 (Rapid Trigger Enable) & 0x38 0x65 (Rapid Trigger Sensitivity)
+    const rtSensLive = buildLiveRtSensitivityFrame(modelId, profile);
+    const cfgByHid = new Map();
+    for (const keyDef of omniKeys) {
+      const cfg = profile.keys[keyDef.code] || profile.defaults;
+      cfgByHid.set(keyDef.hid, cfg);
+      if (keyDef.hid === 0x65) cfgByHid.set(0xe7, cfg);
+    }
+    const rtEnableLive = new Uint8Array(512);
+    rtEnableLive[0] = 0x38;
+    rtEnableLive[1] = 0x62;
+    rtEnableLive[2] = APEX_PRO_MINI_68_TABLE.length;
+    APEX_PRO_MINI_68_TABLE.forEach((hidCode, idx) => {
+      let rByte;
+      if (UNPOPULATED_ISO_HIDS.has(hidCode)) {
+        rByte = 0x02;
+      } else {
+        const cfg = cfgByHid.get(hidCode);
+        rByte = cfg ? (cfg.rapidTrigger ? 0x02 : 0x00) : fallbackRtEnable;
+      }
+      rtEnableLive[3 + idx * 2] = hidCode & 0xff;
+      rtEnableLive[4 + idx * 2] = rByte & 0xff;
+    });
+    packets.push({ label: 'Live Rapid Trigger Enable (0x38 0x62)', data: rtEnableLive, forceFeature: true, targetLength: 513, delayAfterMs: 20 });
+    packets.push({ label: 'Live Rapid Trigger Sensitivity (0x38 0x65)', data: rtSensLive, forceFeature: true, targetLength: 513, delayAfterMs: 20 });
+
+    // Live Rapid Tap (SOCD) toggle [OUT 65B]: 38 66 00 (OFF) / 38 66 01 (ON)
+    const rtTapLive = new Uint8Array(64);
+    rtTapLive[0] = 0x38;
+    rtTapLive[1] = 0x66;
+    rtTapLive[2] = socdEnabled ? 0x01 : 0x00;
+    packets.push({
+      label: `Live Rapid Tap ${socdEnabled ? 'ON' : 'OFF'} (0x38 0x66 0x0${socdEnabled ? '1' : '0'})`,
+      data: rtTapLive,
+      forceFeature: false,
+      targetLength: 65,
+      delayAfterMs: 15,
+    });
+
+    // 5. Live Per-Key RGB (0x40, 513B Feature Report)
+    packets.push(this.buildRgbFeaturePacket(modelId, profile, liveColorMap));
+
+    return packets;
+  }
+
+  async sendRawPacket(bytes, label = 'Raw packet', options = {}) {
+    if (!options.silent) {
+      this.log('tx', `${label} -> [${toHex(bytes)}]`);
+    }
+    if (!this.isConnected) {
+      return { simulated: true };
+    }
+
+    const useFeature =
+      typeof options.forceFeature === 'boolean' ? options.forceFeature : this.useFeatureReport;
+
+    if (this.transport === 'bridge') {
+      const targetLength =
+        options.targetLength ||
+        (useFeature
+          ? this.bridgeDevice.featureReportLength || 513
+          : this.bridgeDevice.outputReportLength || 65);
+
+      const res = await fetch(`${this.bridgeUrl}/api/hid/send`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          path: this.bridgeDevice.path,
+          reportId: this.reportId,
+          mode: useFeature ? 'feature' : 'output',
+          reportLength: targetLength,
+          readReply: Boolean(options.readReply),
+          bytes: Array.from(bytes),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        const msg = data.error || `Bridge HTTP ${res.status}`;
+        this.log('warn', `Bridge HID write failed: ${msg}`);
+        throw new Error(msg);
+      }
+      if (options.readReply && data.message) {
+        this.log('rx', `${label} -> ${data.message}`);
+      }
+      return { simulated: false };
+    }
+
+    try {
+      if (useFeature) {
+        await this.device.sendFeatureReport(this.reportId, bytes);
+      } else {
+        await this.device.sendReport(this.reportId, bytes);
+      }
+      return { simulated: false };
+    } catch (err) {
+      this.log('warn', `WebHID write failed (${err.message}). Try closing SteelSeries GG or switching transport.`);
+      throw err;
+    }
+  }
+
+  /**
+   * Read the keyboard's actual onboard Config (slot 0..4 => 0x80..0x84)
+   * Actuation, Rapid Trigger, and Rapid Tap straight from STM32 flash!
+   */
+  async readOnboardConfig(modelId, slotIndex = 0) {
+    if (!this.isConnected || this.transport !== 'bridge') {
+      throw new Error('Connect via Local HID Bridge to read onboard profile.');
+    }
+    const slot = (0x80 + Math.max(0, Math.min(4, slotIndex))) & 0xff;
+
+    const fetchChunk = async (offset) => {
+      const res = await fetch(`${this.bridgeUrl}/api/hid/read-chunk`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: this.bridgeDevice.path, slot, offset, length: 500 }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || `Read chunk @${offset} failed`);
+      return data.bytes; // 513B: [0]=reportId, [1..7]=header, [8..507]=500B chunk data
+    };
+
+    // 0x83 GetFeature response: [0]=reportId(0x00), [1..500]=500B flash data
+    const c500 = await fetchChunk(500);
+    const c1000 = await fetchChunk(1000);
+    const c1500 = await fetchChunk(1500);
+
+    const omniKeys = getOmniKeys(modelId);
+    const keyUpdates = {};
+    for (let i = 0; i < Math.min(omniKeys.length, ACTUATION_OFFSETS.length); i++) {
+      const actRaw = c500[1 + (786 + i - 500)];
+      const rtEnable = c1000[1 + (RAPID_TRIGGER_OFFSETS[i] - 1000)];
+      const rtSensRaw = c1000[1 + (ACTUATION_OFFSETS[i] - 1000)];
+      keyUpdates[omniKeys[i].code] = {
+        actuation: actRaw > 0 ? actuationRawToMm(actRaw) : 1.8,
+        rapidTrigger: rtEnable > 0,
+        rtSensitivity: rtSensRaw >= 1 && rtSensRaw <= 40 ? Math.min(2.0, Math.max(0.1, rtSensRaw / 10)) : 0.2,
+      };
+    }
+
+    const rapidTapEnabled = c1500[1 + (1680 - 1500)] === 1;
+    const sample = keyUpdates[omniKeys[0]?.code];
+    this.log(
+      'rx',
+      `Read onboard Config ${slotIndex + 1} from flash: Actuation=${sample?.actuation ?? '?'}mm, RT=${sample?.rapidTrigger ? `${sample.rtSensitivity}mm` : 'OFF'}, Rapid Tap=${rapidTapEnabled ? 'ON' : 'OFF'}`
+    );
+
+    return { keyUpdates, rapidTapEnabled };
+  }
+
+  async sendLiveActuationOnly(modelId, profile) {
+    const rtSensLive = buildLiveRtSensitivityFrame(modelId, profile);
+    return this.sendRawPacket(rtSensLive, 'Live RT Sensitivity (0x38 0x65)', {
+      forceFeature: true,
+      targetLength: 513,
+    });
+  }
+
+  async sendRgbOnly(modelId, profile, liveColorMap = null, silent = false) {
+    const pkt = this.buildRgbFeaturePacket(modelId, profile, liveColorMap);
+    return this.sendRawPacket(pkt.data, pkt.label, {
+      forceFeature: pkt.forceFeature,
+      targetLength: pkt.targetLength,
+      silent,
+    });
+  }
+
+  async flashProfile(modelId, profile, liveColorMap = null) {
+    const slotIndex = Math.max(0, Math.min(4, profile.slot || 0));
+    const slotByte = (0x80 + slotIndex) & 0xff;
+    let baseBlob = null;
+
+    if (this.isConnected && this.transport === 'bridge') {
+      baseBlob = await this.readFullOnboardBlob(slotByte);
+    }
+
+    const packets = this.buildActuationPackets(modelId, profile, liveColorMap, baseBlob);
+    const modeLabel =
+      this.transport === 'bridge'
+        ? 'Local HID Bridge'
+        : this.transport === 'webhid'
+        ? 'Browser WebHID'
+        : 'Demo Simulation';
+
+    this.log('info', `Flashing "${profile.name}" (${packets.length} frames via ${modeLabel})...`);
+
+    if (this.isConnected && this.transport === 'bridge') {
+      // Send all frames atomically over ONE persistent Win32 HID handle (just like SteelSeries GG)
+      const frames = packets.map((pkt) => {
+        const useFeature =
+          typeof pkt.forceFeature === 'boolean' ? pkt.forceFeature : this.useFeatureReport;
+        const targetLength =
+          pkt.targetLength ||
+          (useFeature
+            ? this.bridgeDevice.featureReportLength || 513
+            : this.bridgeDevice.outputReportLength || 65);
+        return {
+          reportId: this.reportId,
+          mode: useFeature ? 'feature' : 'output',
+          reportLength: targetLength,
+          readReply: Boolean(pkt.readReply),
+          delayMs: pkt.delayAfterMs || 0,
+          bytes: Array.from(pkt.data),
+        };
+      });
+
+      const res = await fetch(`${this.bridgeUrl}/api/hid/batch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: this.bridgeDevice.path, frames }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        const msg = data.error || `Bridge batch HTTP ${res.status}`;
+        this.log('warn', `Bridge batch flash failed: ${msg}`);
+        throw new Error(msg);
+      }
+      this.log('rx', data.message);
+      this.log('info', `Profile "${profile.name}" flashed via ${modeLabel} (single-handle atomic flash).`);
+      return { packetCount: packets.length, simulated: false, modeLabel };
+    }
+
+    for (const pkt of packets) {
+      await this.sendRawPacket(pkt.data, pkt.label, {
+        forceFeature: pkt.forceFeature,
+        targetLength: pkt.targetLength,
+        readReply: pkt.readReply,
+        silent: pkt.silent,
+      });
+      if (pkt.delayAfterMs) {
+        await new Promise((r) => setTimeout(r, pkt.delayAfterMs));
+      }
+    }
+
+    this.log('info', `Profile "${profile.name}" ${this.isConnected ? `flashed via ${modeLabel}` : 'simulated (Demo Mode)'}.`);
+    return { packetCount: packets.length, simulated: !this.isConnected, modeLabel };
+  }
+}
