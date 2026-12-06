@@ -1289,6 +1289,13 @@ namespace Apexility
     {
         private static Icon CreateApexilityIcon()
         {
+            try
+            {
+                var exeIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                if (exeIcon != null) return exeIcon;
+            }
+            catch { }
+
             using (var bmp = new Bitmap(32, 32))
             using (var g = Graphics.FromImage(bmp))
             {

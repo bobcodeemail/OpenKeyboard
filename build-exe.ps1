@@ -24,10 +24,17 @@ foreach ($a in $Assets) {
     $ResArgs += "/resource:$filePath,$($a[1])"
 }
 
+$IconPath = Join-Path $Root "bridge\app.ico"
+$IconArg = @()
+if (Test-Path $IconPath) {
+    $IconArg = @("/win32icon:$IconPath")
+}
+
 & $Csc /nologo /optimize+ /target:winexe /platform:x64 `
     /r:System.Windows.Forms.dll `
     /r:System.Drawing.dll `
     /r:System.Web.Extensions.dll `
+    @IconArg `
     @ResArgs `
     /out:$Out $Src
 
