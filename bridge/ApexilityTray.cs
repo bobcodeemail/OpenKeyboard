@@ -920,9 +920,13 @@ namespace Apexility
 
         private const string StartupRegKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string AppName = "Apexility";
+        public const string CurrentVersion = "0.4.0";
+        private const string LatestReleaseApi = "https://api.github.com/repos/bobcodeemail/apexility/releases/latest";
+        private const string ReleasesPageUrl = "https://github.com/bobcodeemail/apexility/releases/latest";
         private const int WM_ACTIVATE = 0x0006;
         private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
         private const int DWMWCP_ROUND = 2;
+        private readonly RoundedButton _btnCheckUpdate;
 
         [DllImport("user32.dll")]
         private static extern bool SetForegroundWindow(IntPtr hWnd);
@@ -939,7 +943,7 @@ namespace Apexility
             ShowInTaskbar = false;
             TopMost = true;
             StartPosition = FormStartPosition.Manual;
-            Size = new Size(320, 292);
+            Size = new Size(320, 332);
             BackColor = Color.FromArgb(14, 17, 23);
             ForeColor = Color.FromArgb(243, 245, 248);
             Font = new Font("Segoe UI", 9.5f, FontStyle.Regular);
@@ -958,7 +962,7 @@ namespace Apexility
             };
             var lblSub = new Label
             {
-                Text = "SteelSeries HID Bridge",
+                Text = "SteelSeries HID Bridge · v" + CurrentVersion,
                 Font = new Font("Segoe UI", 8.5f),
                 ForeColor = Color.FromArgb(148, 160, 180),
                 BackColor = Color.Transparent,
@@ -1049,11 +1053,27 @@ namespace Apexility
             btnExit.Click += (s, e) => { _onExit(); };
             Controls.Add(btnExit);
 
+            // Check for Updates button
+            _btnCheckUpdate = new RoundedButton
+            {
+                Text = "Check for Updates",
+                Location = new Point(20, 250),
+                Size = new Size(280, 32),
+                CornerRadius = 9,
+                FillColor = Color.FromArgb(22, 27, 38),
+                HoverColor = Color.FromArgb(32, 39, 54),
+                BorderColor = Color.FromArgb(48, 56, 74),
+                ForeColor = Color.FromArgb(180, 200, 230),
+                Font = new Font("Segoe UI", 8.6f, FontStyle.Regular)
+            };
+            _btnCheckUpdate.Click += (s, e) => CheckForUpdates();
+            Controls.Add(_btnCheckUpdate);
+
             // Start with Windows toggle
             _chkStartup = new CheckBox
             {
                 Text = "Start Apexility with Windows",
-                Location = new Point(22, 254),
+                Location = new Point(22, 294),
                 AutoSize = true,
                 BackColor = Color.Transparent,
                 ForeColor = Color.FromArgb(148, 160, 180),
@@ -1151,6 +1171,77 @@ namespace Apexility
         public void OpenBrowser()
         {
             try { Process.Start(new ProcessStartInfo(_url) { UseShellExecute = true }); } catch { }
+        }
+
+        private static bool IsNewerVersion(string latestTag, string current)
+        {
+            try
+            {
+                var vLatest = new Version(latestTag.Trim().TrimStart('v', 'V'));
+                var vCur = new Version(current.Trim().TrimStart('v', 'V'));
+                return vLatest > vCur;
+            }
+            catch { return false; }
+        }
+
+        public void CheckForUpdates()
+        {
+            _btnCheckUpdate.Text = "Checking GitHub...";
+            _btnCheckUpdate.Enabled = false;
+
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
+                    var req = (HttpWebRequest)WebRequest.Create(LatestReleaseApi);
+                    req.UserAgent = "Apexility/" + CurrentVersion;
+                    req.Timeout = 6000;
+
+                    string body;
+                    using (var resp = (HttpWebResponse)req.GetResponse())
+                    using (var sr = new StreamReader(resp.GetResponseStream()))
+                        body = sr.ReadToEnd();
+
+                    var ser = new JavaScriptSerializer();
+                    var data = ser.Deserialize<Dictionary<string, object>>(body);
+                    string tag = data.ContainsKey("tag_name") ? Convert.ToString(data["tag_name"]) : "";
+                    string htmlUrl = data.ContainsKey("html_url") ? Convert.ToString(data["html_url"]) : ReleasesPageUrl;
+
+                    BeginInvoke((Action)(() =>
+                    {
+                        _btnCheckUpdate.Enabled = true;
+                        if (IsNewerVersion(tag, CurrentVersion))
+                        {
+                            _btnCheckUpdate.Text = "Update Available (" + tag + ") — Click to Download";
+                            var ans = MessageBox.Show(
+                                "A new version of Apexility (" + tag + ") is available on GitHub!\n\nYou are currently running v" + CurrentVersion + ".\nOpen the download page now?",
+                                "Apexility Update Available",
+                                MessageBoxButtons.YesNo,
+                                MessageBoxIcon.Information
+                            );
+                            if (ans == DialogResult.Yes)
+                            {
+                                try { Process.Start(new ProcessStartInfo(htmlUrl) { UseShellExecute = true }); } catch { }
+                            }
+                        }
+                        else
+                        {
+                            _btnCheckUpdate.Text = "Up to Date (v" + CurrentVersion + ")";
+                            MessageBox.Show("You're already on the latest version (v" + CurrentVersion + ").", "Apexility", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }
+                    }));
+                }
+                catch (Exception ex)
+                {
+                    BeginInvoke((Action)(() =>
+                    {
+                        _btnCheckUpdate.Enabled = true;
+                        _btnCheckUpdate.Text = "Check for Updates";
+                        MessageBox.Show("Could not check GitHub for updates.\n\n" + ex.Message, "Apexility", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    }));
+                }
+            });
         }
 
         public void RefreshStatus()
@@ -1269,6 +1360,7 @@ namespace Apexility
                 var menu = new ContextMenuStrip();
                 menu.Items.Add("Open Apexility Web UI", null, (s, e) => popup.OpenBrowser());
                 menu.Items.Add("Show Tray Panel", null, (s, e) => popup.ShowNearTray());
+                menu.Items.Add("Check for Updates", null, (s, e) => popup.CheckForUpdates());
                 menu.Items.Add("Stop RGB Animation", null, (s, e) => NativeHid.StopRgbAnimation());
                 menu.Items.Add(new ToolStripSeparator());
                 menu.Items.Add("Exit Apexility", null, (s, e) => exitApp());

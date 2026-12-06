@@ -18,7 +18,11 @@ const connectionBadge = document.getElementById('connectionBadge');
 const connectionLabel = document.getElementById('connectionLabel');
 const btnConnectHid = document.getElementById('btnConnectHid');
 const btnConnectText = document.getElementById('btnConnectText');
+const btnCheckUpdates = document.getElementById('btnCheckUpdates');
 const btnSaveKeyboard = document.getElementById('btnSaveKeyboard');
+
+const APP_VERSION = '0.4.0';
+const GITHUB_RELEASES_API = 'https://api.github.com/repos/bobcodeemail/apexility/releases/latest';
 const dirtyDot = document.getElementById('dirtyDot');
 const selectionSummary = document.getElementById('selectionSummary');
 const liveKeyTestToggle = document.getElementById('liveKeyTestToggle');
@@ -856,6 +860,55 @@ btnFallbackWebHid.addEventListener('click', async () => {
     showToast(err.message || 'WebHID connection failed.', 'warn');
   }
 });
+
+// Check GitHub for updates
+function isNewerSemver(latestTag, current) {
+  const parse = (s) =>
+    String(s || '')
+      .trim()
+      .replace(/^v/i, '')
+      .split('.')
+      .map((n) => parseInt(n, 10) || 0);
+  const a = parse(latestTag);
+  const b = parse(current);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i] || 0;
+    const y = b[i] || 0;
+    if (x > y) return true;
+    if (x < y) return false;
+  }
+  return false;
+}
+
+if (btnCheckUpdates) {
+  btnCheckUpdates.addEventListener('click', async () => {
+    const prevText = btnCheckUpdates.textContent;
+    btnCheckUpdates.textContent = 'Checking...';
+    btnCheckUpdates.disabled = true;
+    try {
+      const res = await fetch(GITHUB_RELEASES_API, { headers: { Accept: 'application/vnd.github+json' } });
+      if (!res.ok) throw new Error(`GitHub API HTTP ${res.status}`);
+      const data = await res.json();
+      const latestTag = data.tag_name || '';
+      const url = data.html_url || 'https://github.com/bobcodeemail/apexility/releases/latest';
+
+      if (isNewerSemver(latestTag, APP_VERSION)) {
+        btnCheckUpdates.textContent = `Update ${latestTag} Ready!`;
+        btnCheckUpdates.classList.add('active');
+        showToast(`New version ${latestTag} available on GitHub! Opening release page...`, 'success');
+        window.open(url, '_blank', 'noopener');
+      } else {
+        btnCheckUpdates.textContent = `v${APP_VERSION} · Up to Date`;
+        showToast(`You're on the latest version (v${APP_VERSION}).`, 'info');
+      }
+    } catch (err) {
+      btnCheckUpdates.textContent = prevText;
+      showToast(`Update check failed: ${err.message}`, 'warn');
+    } finally {
+      btnCheckUpdates.disabled = false;
+    }
+  });
+}
 
 // Connect / Disconnect USB (Bridge-first so Firefox works seamlessly!)
 btnConnectHid.addEventListener('click', async () => {
