@@ -920,7 +920,7 @@ namespace Apexility
 
         private const string StartupRegKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string AppName = "Apexility";
-        public const string CurrentVersion = "0.4.0";
+        public const string CurrentVersion = "0.4.1";
         private const string LatestReleaseApi = "https://api.github.com/repos/bobcodeemail/apexility/releases/latest";
         private const string ReleasesPageUrl = "https://github.com/bobcodeemail/apexility/releases/latest";
         private const int WM_ACTIVATE = 0x0006;

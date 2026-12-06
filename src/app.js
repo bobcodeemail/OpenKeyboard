@@ -21,7 +21,7 @@ const btnConnectText = document.getElementById('btnConnectText');
 const btnCheckUpdates = document.getElementById('btnCheckUpdates');
 const btnSaveKeyboard = document.getElementById('btnSaveKeyboard');
 
-const APP_VERSION = '0.4.0';
+const APP_VERSION = '0.4.1';
 const GITHUB_RELEASES_API = 'https://api.github.com/repos/bobcodeemail/apexility/releases/latest';
 const dirtyDot = document.getElementById('dirtyDot');
 const selectionSummary = document.getElementById('selectionSummary');
