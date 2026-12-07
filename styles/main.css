@@ -850,6 +850,7 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
 }
 
 .panel-header {
@@ -1162,6 +1163,19 @@ html, body {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   padding: 10px;
+}
+
+#switchCanvas {
+  width: 140px;
+  height: 190px;
+  display: block;
+  flex-shrink: 0;
+}
+
+#waveCanvas {
+  width: 100%;
+  height: 135px;
+  display: block;
 }
 
 .sim-controls {
@@ -2093,7 +2107,9 @@ html, body {
 
   /* Mobile Landing & Download Responsive Layout */
   html, body {
+    overflow-x: hidden;
     overflow-y: auto;
+    max-width: 100vw;
   }
 
   .landing-screen {
@@ -2160,7 +2176,7 @@ html, body {
 
   .kb-carousel-stage {
     margin-top: 20px;
-    overflow: hidden;
+    overflow: visible;
   }
 
   .kb-carousel-track {
@@ -2170,6 +2186,12 @@ html, body {
   .carousel-kb-card {
     width: min(78vw, 280px);
     height: 130px;
+    filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.72));
+  }
+
+  .carousel-kb-card.is-center,
+  .carousel-kb-card:hover {
+    filter: drop-shadow(0 16px 26px rgba(0, 0, 0, 0.85));
   }
 
   .landing-footer {
@@ -2214,11 +2236,14 @@ html, body {
   .app-shell {
     height: auto;
     min-height: 100dvh;
+    max-width: 100vw;
+    overflow-x: hidden;
   }
 
   .workspace {
     flex-direction: column;
     overflow: visible;
+    max-width: 100%;
   }
 
   .nav-rail {
@@ -2246,32 +2271,54 @@ html, body {
 
   .main-stage {
     overflow: visible;
+    max-width: 100%;
   }
 
   .keyboard-stage {
     padding: 10px 12px;
+    max-width: 100%;
   }
 
   .keyboard-viewport {
     justify-content: flex-start;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-    padding-bottom: 6px;
+    touch-action: pan-x pan-y;
+    padding-bottom: 8px;
+    max-width: 100%;
   }
 
   .keyboard-chassis {
-    --unit: 30px;
-    --gap: 4px;
+    --unit: 28px;
+    --gap: 3.5px;
     flex-shrink: 0;
   }
 
   .control-deck {
     padding: 12px;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 100%;
   }
 
-  .visualizer-grid {
-    grid-template-columns: 1fr;
+  .deck-primary, .deck-visualizer {
+    padding: 14px 12px;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .vis-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vis-header, .panel-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .wave-legend {
+    flex-wrap: wrap;
+    gap: 10px;
   }
 }
 

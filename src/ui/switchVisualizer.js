@@ -158,11 +158,12 @@ export class SwitchVisualizer {
     if (this.history.length > 160) this.history.shift();
   }
 
-  syncCanvasSize(canvas, ctx) {
+  syncCanvasSize(canvas, ctx, fallbackW, fallbackH) {
     const rect = canvas.getBoundingClientRect();
-    const cssW = Math.max(1, Math.round(rect.width || canvas.width));
-    const cssH = Math.max(1, Math.round(rect.height || canvas.height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    // Clamp to sane layout dimensions so a missing CSS size can never cause a DPR feedback loop
+    const cssW = Math.max(1, Math.min(2000, Math.round(rect.width || fallbackW)));
+    const cssH = Math.max(1, Math.min(800, Math.round(rect.height || fallbackH)));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     const targetW = Math.round(cssW * dpr);
     const targetH = Math.round(cssH * dpr);
     if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -175,7 +176,7 @@ export class SwitchVisualizer {
 
   drawSwitchCrossSection() {
     const ctx = this.sCtx;
-    const { W, H } = this.syncCanvasSize(this.switchCanvas, ctx);
+    const { W, H } = this.syncCanvasSize(this.switchCanvas, ctx, 140, 190);
     ctx.clearRect(0, 0, W, H);
 
     const topY = 22;
@@ -261,7 +262,7 @@ export class SwitchVisualizer {
 
   drawWaveform() {
     const ctx = this.wCtx;
-    const { W, H } = this.syncCanvasSize(this.waveCanvas, ctx);
+    const { W, H } = this.syncCanvasSize(this.waveCanvas, ctx, 320, 130);
     ctx.clearRect(0, 0, W, H);
 
     const padTop = 16;
