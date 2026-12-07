@@ -2,13 +2,15 @@ $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $Src = Join-Path $Root "bridge\ApexilityTray.cs"
-$Out = Join-Path $Root "Apexility.exe"
+$Out = Join-Path $Root "OpenKeyboard.exe"
 
-# Embed all web UI assets directly into Apexility.exe for a true single-file standalone executable!
+# Embed all web UI & driver assets directly into OpenKeyboard.exe for a true single-file standalone executable!
 $Assets = @(
     @("index.html",                        "web.index.html"),
     @("styles\main.css",                   "web.styles.main.css"),
     @("src\app.js",                        "web.src.app.js"),
+    @("src\drivers\registry.js",           "web.src.drivers.registry.js"),
+    @("src\drivers\viaDriver.js",          "web.src.drivers.viaDriver.js"),
     @("src\hid\steelseriesHid.js",         "web.src.hid.steelseriesHid.js"),
     @("src\hid\apexProMiniTemplate.js",    "web.src.hid.apexProMiniTemplate.js"),
     @("src\models\keyboards.js",           "web.src.models.keyboards.js"),

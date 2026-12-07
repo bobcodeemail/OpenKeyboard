@@ -682,14 +682,15 @@ namespace Apexility
                     SendJson(resp, 200, new
                     {
                         ok = true,
-                        name = "Apexility Tray HID Bridge",
-                        version = "2.0.0",
+                        name = "OpenKeyboard Tray HID Bridge",
+                        version = TrayPopupForm.CurrentVersion,
                         platform = "windows-win32-tray"
                     });
                 }
                 else if (path == "/api/hid/devices" && req.HttpMethod == "GET")
                 {
-                    int vid = 0x1038;
+                    // vid=0 returns all USB HID devices so OpenKeyboard can auto-detect SteelSeries, VIA/Vial (0xFF60), Keychron, Wooting, etc.
+                    int vid = 0;
                     if (!string.IsNullOrEmpty(req.QueryString["vid"])) int.TryParse(req.QueryString["vid"], out vid);
                     var devs = NativeHid.EnumerateDevices(vid);
                     SendJson(resp, 200, new { ok = true, count = devs.Count, devices = devs });
@@ -919,8 +920,8 @@ namespace Apexility
         private readonly CheckBox _chkStartup;
 
         private const string StartupRegKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        private const string AppName = "Apexility";
-        public const string CurrentVersion = "0.4.1";
+        private const string AppName = "OpenKeyboard";
+        public const string CurrentVersion = "0.5.0";
         private const string LatestReleaseApi = "https://api.github.com/repos/bobcodeemail/apexility/releases/latest";
         private const string ReleasesPageUrl = "https://github.com/bobcodeemail/apexility/releases/latest";
         private const int WM_ACTIVATE = 0x0006;
@@ -953,7 +954,7 @@ namespace Apexility
             // Header title + Online pill
             var lblTitle = new Label
             {
-                Text = "Apexility",
+                Text = "OpenKeyboard",
                 Font = new Font("Segoe UI Semibold", 13.5f, FontStyle.Bold),
                 ForeColor = Color.White,
                 BackColor = Color.Transparent,
@@ -962,7 +963,7 @@ namespace Apexility
             };
             var lblSub = new Label
             {
-                Text = "SteelSeries HID Bridge · v" + CurrentVersion,
+                Text = "Universal HID Bridge · v" + CurrentVersion,
                 Font = new Font("Segoe UI", 8.5f),
                 ForeColor = Color.FromArgb(148, 160, 180),
                 BackColor = Color.Transparent,
@@ -1009,7 +1010,7 @@ namespace Apexility
             // Primary Gradient Pill CTA
             var btnOpen = new RoundedButton
             {
-                Text = "Open Apexility Web UI",
+                Text = "Open OpenKeyboard Web UI",
                 Location = new Point(20, 164),
                 Size = new Size(280, 38),
                 CornerRadius = 10,
@@ -1072,7 +1073,7 @@ namespace Apexility
             // Start with Windows toggle
             _chkStartup = new CheckBox
             {
-                Text = "Start Apexility with Windows",
+                Text = "Start OpenKeyboard with Windows",
                 Location = new Point(22, 294),
                 AutoSize = true,
                 BackColor = Color.Transparent,
@@ -1365,17 +1366,17 @@ namespace Apexility
                 popup = new TrayPopupForm(server.Url, exitApp);
 
                 var menu = new ContextMenuStrip();
-                menu.Items.Add("Open Apexility Web UI", null, (s, e) => popup.OpenBrowser());
+                menu.Items.Add("Open OpenKeyboard Web UI", null, (s, e) => popup.OpenBrowser());
                 menu.Items.Add("Show Tray Panel", null, (s, e) => popup.ShowNearTray());
                 menu.Items.Add("Check for Updates", null, (s, e) => popup.CheckForUpdates());
                 menu.Items.Add("Stop RGB Animation", null, (s, e) => NativeHid.StopRgbAnimation());
                 menu.Items.Add(new ToolStripSeparator());
-                menu.Items.Add("Exit Apexility", null, (s, e) => exitApp());
+                menu.Items.Add("Exit OpenKeyboard", null, (s, e) => exitApp());
 
                 tray = new NotifyIcon
                 {
                     Icon = CreateApexilityIcon(),
-                    Text = "Apexility — SteelSeries HID Bridge (localhost:8080)",
+                    Text = "OpenKeyboard — Universal HID Bridge (localhost:8080)",
                     Visible = true,
                     ContextMenuStrip = menu
                 };

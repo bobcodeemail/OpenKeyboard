@@ -7,6 +7,12 @@ import { getOmniKeys, findKeyDef } from './models/keyboards.js';
 import { SteelSeriesHidDriver } from './hid/steelseriesHid.js';
 import { KeyboardView } from './ui/keyboardView.js';
 import { SwitchVisualizer } from './ui/switchVisualizer.js';
+import {
+  classifyHidInterface,
+  groupSupportedKeyboards,
+  buildVerificationIssueUrl,
+} from './drivers/registry.js';
+import { QMK_KEYCODES } from './drivers/viaDriver.js';
 
 const store = new AppStore();
 const hid = new SteelSeriesHidDriver();
@@ -19,9 +25,10 @@ const connectionLabel = document.getElementById('connectionLabel');
 const btnConnectHid = document.getElementById('btnConnectHid');
 const btnConnectText = document.getElementById('btnConnectText');
 const btnCheckUpdates = document.getElementById('btnCheckUpdates');
+const btnVerifyDevice = document.getElementById('btnVerifyDevice');
 const btnSaveKeyboard = document.getElementById('btnSaveKeyboard');
 
-const APP_VERSION = '0.4.1';
+const APP_VERSION = '0.5.0';
 const GITHUB_RELEASES_API = 'https://api.github.com/repos/bobcodeemail/apexility/releases/latest';
 const dirtyDot = document.getElementById('dirtyDot');
 const selectionSummary = document.getElementById('selectionSummary');
@@ -36,6 +43,11 @@ const btnCloseBridgeModal = document.getElementById('btnCloseBridgeModal');
 const btnRescanBridge = document.getElementById('btnRescanBridge');
 const btnFallbackWebHid = document.getElementById('btnFallbackWebHid');
 const bridgeShowAllToggle = document.getElementById('bridgeShowAllToggle');
+const verifyModal = document.getElementById('verifyModal');
+const verifyDeviceInfo = document.getElementById('verifyDeviceInfo');
+const btnCloseVerifyModal = document.getElementById('btnCloseVerifyModal');
+const btnCancelVerify = document.getElementById('btnCancelVerify');
+const btnSubmitVerify = document.getElementById('btnSubmitVerify');
 
 const keyboardView = new KeyboardView(
   document.getElementById('keyboardChassis'),
@@ -88,16 +100,31 @@ function renderConnectionState() {
   if (hid.isConnected) {
     connectionBadge.className = 'conn-badge connected';
     const via = hid.transport === 'bridge' ? 'Bridge' : 'WebHID';
-    connectionLabel.textContent = `${hid.connectedName || 'Apex Pro'} (${via})`;
+    const drv = (hid.activeDriver || 'hid').toUpperCase();
+    connectionLabel.textContent = `${hid.connectedName || 'Keyboard'} (${drv} · ${via})`;
     btnConnectText.textContent = 'Disconnect';
+
+    const status = hid.activeDeviceMeta?.status || 'untested';
+    if (btnVerifyDevice) {
+      btnVerifyDevice.classList.remove('hidden');
+      if (status === 'verified') {
+        btnVerifyDevice.textContent = '✓ Verified · Report Issue';
+        btnVerifyDevice.classList.remove('verify-pill');
+      } else {
+        btnVerifyDevice.textContent = '⚠ Untested · Verify / Report';
+        btnVerifyDevice.classList.add('verify-pill');
+      }
+    }
   } else if (hid.bridgeAvailable) {
     connectionBadge.className = 'conn-badge demo';
     connectionLabel.textContent = 'Bridge Ready · Demo';
     btnConnectText.textContent = 'Connect USB';
+    if (btnVerifyDevice) btnVerifyDevice.classList.add('hidden');
   } else {
     connectionBadge.className = 'conn-badge demo';
     connectionLabel.textContent = hid.isWebHidSupported ? 'Demo Mode' : 'Demo (Start Bridge)';
     btnConnectText.textContent = 'Connect USB';
+    if (btnVerifyDevice) btnVerifyDevice.classList.add('hidden');
   }
 }
 
@@ -121,6 +148,7 @@ function renderDeck() {
   else if (tab === 'rapid_trigger') renderRapidTriggerTab(cfg, scopeLabel);
   else if (tab === 'socd') renderSocdTab();
   else if (tab === 'rgb') renderRgbTab(cfg, scopeLabel);
+  else if (tab === 'keymap') renderKeymapTab(scopeLabel);
   else if (tab === 'profiles') renderPresetsTab();
   else if (tab === 'inspector') renderInspectorTab();
 }
@@ -543,6 +571,84 @@ function renderRgbTab(cfg, scopeLabel) {
   });
 }
 
+function renderKeymapTab(scopeLabel) {
+  const isVia = hid.isConnected && hid.activeDriver === 'via';
+  const keyOptions = QMK_KEYCODES.map(
+    (k) => `<option value="${k.code}">0x${k.code.toString(16).padStart(4, '0').toUpperCase()} — ${k.label}</option>`
+  ).join('');
+
+  deckPrimary.innerHTML = `
+    <div class="panel-header">
+      <div>
+        <h2 class="panel-title">Keymap &amp; Layers (VIA / QMK)</h2>
+        <p class="panel-subtitle">Remap keys live on VIA / Vial / QMK keyboards (1,500+ boards) · <strong>${scopeLabel}</strong></p>
+      </div>
+      <button id="btnProbeVia" class="btn btn-secondary">Probe VIA Info</button>
+    </div>
+
+    <div class="control-card">
+      <div class="control-row" style="flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <label class="micro-label" for="viaLayerSel">LAYER</label>
+          <select id="viaLayerSel" class="select-pill">
+            <option value="0">Layer 0 (Base)</option>
+            <option value="1">Layer 1 (Fn)</option>
+            <option value="2">Layer 2</option>
+            <option value="3">Layer 3</option>
+          </select>
+          <label class="micro-label" for="viaRowInp">ROW</label>
+          <input id="viaRowInp" type="number" min="0" max="15" value="0" class="select-pill" style="width:54px;" />
+          <label class="micro-label" for="viaColInp">COL</label>
+          <input id="viaColInp" type="number" min="0" max="20" value="0" class="select-pill" style="width:54px;" />
+        </div>
+      </div>
+
+      <div class="control-row" style="flex-wrap:wrap; margin-top:4px;">
+        <select id="viaKeycodeSel" class="select-pill" style="flex:1;">${keyOptions}</select>
+        <button id="btnApplyViaKey" class="btn btn-primary">${isVia ? 'Write Keycode Live' : 'Send VIA Keycode'}</button>
+      </div>
+      <div style="font-size:11px; color:var(--text-muted);">
+        ${
+          isVia
+            ? 'Connected to a VIA/QMK Raw HID keyboard (UsagePage 0xFF60). Changes apply immediately!'
+            : 'Connect any VIA / Vial / Keychron QMK keyboard via USB to write live keymaps (SteelSeries Apex Pro uses onboard profiles).'
+        }
+      </div>
+    </div>
+  `;
+
+  document.getElementById('btnProbeVia').addEventListener('click', async () => {
+    if (!hid.isConnected || hid.activeDriver !== 'via') {
+      showToast('Connect a VIA/QMK keyboard first to probe VIA protocol version.', 'warn');
+      return;
+    }
+    try {
+      await hid.probeViaKeyboard();
+      showToast('Probed VIA protocol & layer count — check WebHID Log for RX bytes!', 'success');
+    } catch (err) {
+      showToast(`VIA probe failed: ${err.message}`, 'warn');
+    }
+  });
+
+  document.getElementById('btnApplyViaKey').addEventListener('click', async () => {
+    const layer = parseInt(document.getElementById('viaLayerSel').value, 10) || 0;
+    const row = parseInt(document.getElementById('viaRowInp').value, 10) || 0;
+    const col = parseInt(document.getElementById('viaColInp').value, 10) || 0;
+    const kc = parseInt(document.getElementById('viaKeycodeSel').value, 10) || 0;
+    try {
+      const res = await hid.sendViaKeycode(layer, row, col, kc);
+      showToast(
+        res.simulated
+          ? `Simulated VIA keymap write L${layer} (${row},${col}) in Demo Mode.`
+          : `Sent VIA keycode 0x${kc.toString(16).toUpperCase()} to Layer ${layer} (${row},${col})!`,
+        res.simulated ? 'info' : 'success'
+      );
+    } catch (err) {
+      showToast(`VIA keycode write failed: ${err.message}`, 'warn');
+    }
+  });
+}
+
 function renderPresetsTab() {
   deckPrimary.innerHTML = `
     <div class="panel-header">
@@ -744,66 +850,71 @@ async function syncFromKeyboard(silent = false) {
   }
 }
 
-/* ==================== Bridge Device Picker Modal ==================== */
-function scoreInterface(dev) {
-  // Prefer writable vendor control interface (e.g. UsagePage 0xFFC0 with 65B Out / 513B Feat)
-  let score = 0;
-  if (dev.usagePage === 0xffc0) score += 100;
-  else if (dev.isVendor) score += 60;
-  if (dev.outputReportLength >= 64) score += 40;
-  if (dev.featureReportLength >= 64) score += 35;
-  if (dev.outputReportLength === 0 && dev.featureReportLength === 0) score -= 50;
-  return score;
-}
-
-function isKeyboardDevice(group) {
-  // Known Apex PID, name contains Apex/Keyboard, or exposes a standard keyboard HID collection (UsagePage 0x01, Usage 0x06)
-  return group.some(
-    (d) =>
-      Boolean(d.detectedModelId) ||
-      /apex|keyboard/i.test(d.productName || '') ||
-      (d.usagePage === 0x0001 && d.usage === 0x0006)
-  );
-}
-
-function deduplicateBridgeDevices(devices) {
-  const byPid = new Map();
-  for (const dev of devices) {
-    const key = `${dev.vendorId}:${dev.productId}`;
-    if (!byPid.has(key)) byPid.set(key, []);
-    byPid.get(key).push(dev);
+/* ==================== Device Verification / Report Modal ==================== */
+function openVerifyModal() {
+  const dev = hid.activeDeviceMeta;
+  if (!dev) {
+    showToast('Connect a USB keyboard first to submit a verification report.', 'warn');
+    return;
   }
+  verifyDeviceInfo.innerHTML = `
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+      <strong>${dev.displayName || dev.productName || 'USB Keyboard'}</strong>
+      <span class="${dev.status === 'verified' ? 'badge-verified' : 'badge-untested'}">${(dev.status || 'untested').toUpperCase()}</span>
+    </div>
+    <div class="mono" style="font-size:11px; color:var(--text-secondary);">
+      VID:PID ${dev.vidPid} · Driver: ${(dev.driver || 'unknown').toUpperCase()} · UsagePage ${dev.usagePageHex}
+    </div>
+  `;
+  verifyModal.classList.remove('hidden');
+}
 
-  const deduped = [];
-  for (const group of byPid.values()) {
-    if (!isKeyboardDevice(group)) continue;
-    const ranked = group.slice().sort((a, b) => scoreInterface(b) - scoreInterface(a));
-    const best = ranked[0];
-    deduped.push({
-      ...best,
-      interfaceCount: group.length,
+if (btnVerifyDevice) btnVerifyDevice.addEventListener('click', openVerifyModal);
+if (btnCloseVerifyModal) btnCloseVerifyModal.addEventListener('click', () => verifyModal.classList.add('hidden'));
+if (btnCancelVerify) btnCancelVerify.addEventListener('click', () => verifyModal.classList.add('hidden'));
+if (verifyModal) {
+  verifyModal.addEventListener('click', (ev) => {
+    if (ev.target === verifyModal) verifyModal.classList.add('hidden');
+  });
+}
+if (btnSubmitVerify) {
+  btnSubmitVerify.addEventListener('click', () => {
+    const url = buildVerificationIssueUrl({
+      device: hid.activeDeviceMeta,
+      appVersion: APP_VERSION,
+      checks: {
+        connect: document.getElementById('chkVerifyConnect').value,
+        actuation: document.getElementById('chkVerifyActuation').value,
+        rgb: document.getElementById('chkVerifyRgb').value,
+        keymap: document.getElementById('chkVerifyKeymap').value,
+      },
+      notes: document.getElementById('verifyNotesInput').value,
+      recentLogs: hid.logs,
     });
-  }
-  return deduped;
+    window.open(url, '_blank', 'noopener');
+    verifyModal.classList.add('hidden');
+    showToast('Opened pre-filled GitHub verification report — thank you for testing!', 'success');
+  });
 }
 
+/* ==================== Bridge Device Picker Modal ==================== */
 async function openBridgePicker() {
   bridgeModal.classList.remove('hidden');
   btnFallbackWebHid.classList.toggle('hidden', !hid.isWebHidSupported);
-  bridgeDeviceList.innerHTML = `<div style="color:var(--text-secondary); padding:16px; text-align:center;">Scanning USB HID devices (SteelSeries VID 0x1038)...</div>`;
+  bridgeDeviceList.innerHTML = `<div style="color:var(--text-secondary); padding:16px; text-align:center;">Scanning all USB keyboards (SteelSeries, VIA/QMK, Keychron, Wooting)...</div>`;
 
   try {
-    const rawDevices = await hid.listBridgeDevices();
+    const rawDevices = await hid.listBridgeDevices(0);
     const showAll = bridgeShowAllToggle.checked;
     const list = showAll
-      ? rawDevices.slice().sort((a, b) => scoreInterface(b) - scoreInterface(a))
-      : deduplicateBridgeDevices(rawDevices);
+      ? rawDevices.map(classifyHidInterface).sort((a, b) => b.score - a.score)
+      : groupSupportedKeyboards(rawDevices);
 
     if (list.length === 0) {
       bridgeDeviceList.innerHTML = `
         <div style="color:var(--text-secondary); padding:18px 12px; text-align:center; line-height:1.6;">
-          <div style="font-weight:700; color:var(--text-primary); margin-bottom:4px;">No SteelSeries keyboards detected</div>
-          <div>Plug in your Apex Pro via USB (or toggle <strong>Show all raw HID interfaces</strong> below) and click <strong>Rescan USB</strong>.</div>
+          <div style="font-weight:700; color:var(--text-primary); margin-bottom:4px;">No supported USB keyboards detected</div>
+          <div>Plug in a SteelSeries Apex Pro, VIA/Vial/QMK, Keychron, or Wooting keyboard (or toggle <strong>Show all raw HID interfaces</strong> below) and click <strong>Rescan USB</strong>.</div>
         </div>
       `;
       return;
@@ -813,16 +924,18 @@ async function openBridgePicker() {
 
     list.forEach((dev) => {
       const btn = document.createElement('button');
-      const isControl = dev.isVendor && (dev.outputReportLength >= 64 || dev.featureReportLength >= 64);
-      btn.className = `bridge-device-row ${isControl ? 'recommended' : ''}`;
+      const isVerified = dev.status === 'verified';
+      btn.className = `bridge-device-row ${isVerified ? 'recommended' : ''}`;
+      const drvLabel = (dev.driver || 'RAW HID').toUpperCase();
       btn.innerHTML = `
         <div>
           <div class="bridge-dev-name">
-            <span>${dev.productName || dev.knownName || 'SteelSeries HID Device'}</span>
-            ${isControl ? '<span class="badge-rec">READY</span>' : ''}
+            <span>${dev.displayName || dev.productName || 'USB HID Device'}</span>
+            <span class="${isVerified ? 'badge-verified' : 'badge-untested'}">${isVerified ? 'VERIFIED' : 'UNTESTED'}</span>
+            <span class="badge-rec">${drvLabel}</span>
           </div>
           <div class="bridge-dev-meta">
-            PID ${dev.pidHex} · UsagePage ${dev.usagePageHex} · Feat ${dev.featureReportLength}B / Out ${dev.outputReportLength}B${
+            ${dev.vidPid} · UsagePage ${dev.usagePageHex} · Feat ${dev.featureReportLength}B / Out ${dev.outputReportLength}B${
               dev.interfaceCount > 1 ? ` · Best of ${dev.interfaceCount} HID interfaces` : ''
             }
           </div>
@@ -833,8 +946,16 @@ async function openBridgePicker() {
         const res = hid.connectBridgeDevice(dev);
         if (res.detectedModelId) store.setModel(res.detectedModelId);
         bridgeModal.classList.add('hidden');
-        showToast(`Connected to ${res.productName} via Local HID Bridge!`, 'success');
-        await syncFromKeyboard(true);
+        showToast(
+          `Connected to ${res.productName} (${res.driver.toUpperCase()} · ${res.status.toUpperCase()})`,
+          res.status === 'verified' ? 'success' : 'info'
+        );
+        if (res.driver === 'steelseries') {
+          await syncFromKeyboard(true);
+        } else if (res.driver === 'via') {
+          store.setTab('keymap');
+          await hid.probeViaKeyboard().catch(() => {});
+        }
       });
       bridgeDeviceList.appendChild(btn);
     });

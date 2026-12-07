@@ -14,6 +14,13 @@ import {
   ACTUATION_OFFSETS,
   RAPID_TRIGGER_OFFSETS,
 } from './apexProMiniTemplate.js';
+import {
+  VIA_CMD,
+  buildViaPacket,
+  buildViaSetKeycode,
+  buildViaRgbBrightness,
+  buildViaRgbColor,
+} from '../drivers/viaDriver.js';
 
 const REPORT_LENGTH = 64;
 
@@ -130,6 +137,8 @@ export class SteelSeriesHidDriver {
 
     // Active connection state
     this.transport = null; // 'bridge' | 'webhid' | null
+    this.activeDriver = 'steelseries'; // 'steelseries' | 'via' | 'wooting'
+    this.activeDeviceMeta = null;
     this.device = null; // WebHID HIDDevice when transport === 'webhid'
     this.bridgeDevice = null; // Bridge device descriptor when transport === 'bridge'
 
@@ -223,42 +232,34 @@ export class SteelSeriesHidDriver {
   }
 
   /**
-   * List connected SteelSeries HID interfaces via the Local HID Bridge
+   * List connected USB HID interfaces via the Local HID Bridge.
+   * vid = 0 returns all USB HID devices so OpenKeyboard detects SteelSeries, VIA/Vial, Keychron, Wooting, etc.
    */
-  async listBridgeDevices(vid = STEELSERIES_VID) {
+  async listBridgeDevices(vid = 0) {
     const res = await fetch(`${this.bridgeUrl}/api/hid/devices?vid=${vid}`);
     if (!res.ok) throw new Error(`Bridge device scan failed (HTTP ${res.status})`);
     const data = await res.json();
     if (!data.ok) throw new Error(data.error || 'Bridge scan error');
 
-    const devices = Array.isArray(data.devices) ? data.devices : [];
-    return devices.map((d) => {
-      const known = KNOWN_PIDS[d.productId];
-      const isVendor = d.usagePage >= 0xff00;
-      return {
-        ...d,
-        pidHex: `0x${d.productId.toString(16).padStart(4, '0').toUpperCase()}`,
-        usagePageHex: `0x${d.usagePage.toString(16).padStart(4, '0').toUpperCase()}`,
-        usageHex: `0x${d.usage.toString(16).padStart(2, '0').toUpperCase()}`,
-        knownName: known ? known.name : null,
-        detectedModelId: known ? known.modelId : null,
-        isVendor,
-      };
-    });
+    return Array.isArray(data.devices) ? data.devices : [];
   }
 
   /**
-   * Connect to a specific HID interface returned by listBridgeDevices()
+   * Connect to a specific HID interface returned by listBridgeDevices() + registry
    */
   connectBridgeDevice(dev) {
     this.device = null;
     this.bridgeDevice = dev;
+    this.activeDeviceMeta = dev;
+    this.activeDriver = dev.driver || 'steelseries';
     this.transport = 'bridge';
 
-    // Pick best report type from HIDP_CAPS (Apex Pro Mini 0x161E uses 513B Feature Reports!)
-    if (dev.featureReportLength >= 512) {
+    // Pick best report type from HIDP_CAPS
+    if (this.activeDriver === 'via') {
+      this.useFeatureReport = false; // VIA/QMK Raw HID uses 32B Output Reports
+    } else if (dev.featureReportLength >= 512) {
       this.useFeatureReport = true;
-    } else if (dev.outputReportLength === 65 || dev.outputReportLength === 64) {
+    } else if (dev.outputReportLength === 65 || dev.outputReportLength === 64 || dev.outputReportLength === 33) {
       this.useFeatureReport = false;
     } else if (dev.featureReportLength > 0) {
       this.useFeatureReport = true;
@@ -269,14 +270,58 @@ export class SteelSeriesHidDriver {
 
     this.log(
       'info',
-      `Bridge connected: ${dev.productName || 'SteelSeries Device'} (PID ${dev.pidHex}, UsagePage ${dev.usagePageHex}, Feat ${dev.featureReportLength}B / Out ${dev.outputReportLength}B)`
+      `Bridge connected: ${dev.displayName || dev.productName || 'USB Keyboard'} [${this.activeDriver.toUpperCase()} · ${(dev.status || 'untested').toUpperCase()}] (${dev.vidPid}, UsagePage ${dev.usagePageHex}, Feat ${dev.featureReportLength}B / Out ${dev.outputReportLength}B)`
     );
     this.emit();
 
     return {
       detectedModelId: dev.detectedModelId,
-      productName: dev.productName || dev.knownName || 'SteelSeries Apex Pro',
+      productName: dev.displayName || dev.productName || 'USB Keyboard',
+      driver: this.activeDriver,
+      status: dev.status || 'untested',
     };
+  }
+
+  /**
+   * Probe a VIA/Vial/QMK keyboard (UsagePage 0xFF60 / Usage 0x61) over 32-byte Raw HID.
+   */
+  async probeViaKeyboard() {
+    if (!this.isConnected || this.activeDriver !== 'via') return null;
+    const protoPkt = buildViaPacket(VIA_CMD.GET_PROTOCOL_VERSION);
+    await this.sendRawPacket(protoPkt, 'VIA Get Protocol Version (0x01)', {
+      forceFeature: false,
+      targetLength: 33,
+      readReply: true,
+    });
+    const layerPkt = buildViaPacket(VIA_CMD.DYNAMIC_KEYMAP_GET_LAYER_COUNT);
+    await this.sendRawPacket(layerPkt, 'VIA Get Layer Count (0x11)', {
+      forceFeature: false,
+      targetLength: 33,
+      readReply: true,
+    });
+    return true;
+  }
+
+  async sendViaKeycode(layer, row, col, keycode16) {
+    const pkt = buildViaSetKeycode(layer, row, col, keycode16);
+    return this.sendRawPacket(
+      pkt,
+      `VIA Set Keycode L${layer} (${row},${col}) -> 0x${keycode16.toString(16).padStart(4, '0').toUpperCase()}`,
+      { forceFeature: false, targetLength: 33, readReply: true }
+    );
+  }
+
+  async sendViaRgb(brightness, hexColor) {
+    const bPkt = buildViaRgbBrightness(brightness);
+    await this.sendRawPacket(bPkt, `VIA RGB Brightness (${brightness}%)`, {
+      forceFeature: false,
+      targetLength: 33,
+    });
+    const cPkt = buildViaRgbColor(hexColor);
+    await this.sendRawPacket(cPkt, `VIA RGB Color (${hexColor})`, {
+      forceFeature: false,
+      targetLength: 33,
+    });
   }
 
   /**

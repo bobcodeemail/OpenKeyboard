@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Apexility — Web Configurator for SteelSeries Apex Pro</title>
+  <title>OpenKeyboard — Universal Web Configurator for Keyboards</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -28,8 +28,8 @@
             </svg>
           </div>
           <div class="brand-text">
-            <span class="brand-name">APEXILITY</span>
-            <span class="brand-tag">OMNIPOINT WEB CONFIGURATOR</span>
+            <span class="brand-name">OPENKEYBOARD</span>
+            <span class="brand-tag">UNIVERSAL WEB CONFIGURATOR</span>
           </div>
         </div>
 
@@ -50,7 +50,8 @@
       </div>
 
       <div class="topbar-right">
-        <button id="btnCheckUpdates" class="chip-btn" title="Check GitHub for a newer version of Apexility">v0.4.1 · Check Updates</button>
+        <button id="btnVerifyDevice" class="chip-btn verify-pill hidden" title="Test this keyboard and send a verification report to GitHub">⚠ Untested · Verify / Report</button>
+        <button id="btnCheckUpdates" class="chip-btn" title="Check GitHub for a newer version of OpenKeyboard">v0.5.0 · Check Updates</button>
 
         <div id="connectionBadge" class="conn-badge demo" title="Connection status">
           <span class="conn-dot"></span>
@@ -115,6 +116,14 @@
             <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
           </svg>
           <span>RGB</span>
+        </button>
+
+        <button class="nav-item" data-tab="keymap">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="16" rx="2" />
+            <path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M7 16h10" />
+          </svg>
+          <span>Keymap</span>
         </button>
 
         <button class="nav-item" data-tab="profiles">
@@ -238,8 +247,8 @@
     <div class="modal-card">
       <div class="modal-header">
         <div>
-          <h3 id="bridgeModalTitle" class="panel-title">Connect SteelSeries Keyboard</h3>
-          <p id="bridgeModalSub" class="panel-subtitle">Scanning USB HID interfaces via Local HID Bridge (works in Firefox, Chrome, Edge &amp; Safari).</p>
+          <h3 id="bridgeModalTitle" class="panel-title">Connect USB Keyboard</h3>
+          <p id="bridgeModalSub" class="panel-subtitle">Auto-detects SteelSeries Apex Pro, VIA / Vial / QMK (1,500+ boards), Keychron HE &amp; Wooting.</p>
         </div>
         <button id="btnCloseBridgeModal" class="chip-btn" aria-label="Close">✕</button>
       </div>
@@ -256,6 +265,63 @@
           <button id="btnRescanBridge" class="btn btn-secondary">Rescan USB</button>
           <button id="btnFallbackWebHid" class="btn btn-secondary hidden">Use Browser WebHID</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Device Verification / Community Report Modal -->
+  <div id="verifyModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="verifyModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="verifyModalTitle" class="panel-title">Verify / Report Keyboard Support</h3>
+          <p id="verifyModalSub" class="panel-subtitle">Help mark this keyboard as Verified! Submitting opens a pre-filled GitHub notification with your VID/PID &amp; test results.</p>
+        </div>
+        <button id="btnCloseVerifyModal" class="chip-btn" aria-label="Close">✕</button>
+      </div>
+
+      <div id="verifyDeviceInfo" class="control-card" style="padding:10px 12px; gap:4px;"></div>
+
+      <div class="verify-checks">
+        <div class="verify-row">
+          <span>Detection &amp; USB Connect</span>
+          <select id="chkVerifyConnect" class="select-pill">
+            <option value="works">✅ Works</option>
+            <option value="broken">❌ Broken</option>
+            <option value="skip">➖ Not Tested</option>
+          </select>
+        </div>
+        <div class="verify-row">
+          <span>Actuation &amp; Rapid Trigger</span>
+          <select id="chkVerifyActuation" class="select-pill">
+            <option value="skip">➖ Not Tested</option>
+            <option value="works">✅ Works</option>
+            <option value="broken">❌ Broken</option>
+          </select>
+        </div>
+        <div class="verify-row">
+          <span>RGB Lighting / Effects</span>
+          <select id="chkVerifyRgb" class="select-pill">
+            <option value="skip">➖ Not Tested</option>
+            <option value="works">✅ Works</option>
+            <option value="broken">❌ Broken</option>
+          </select>
+        </div>
+        <div class="verify-row">
+          <span>Keymap / Layers (VIA/QMK)</span>
+          <select id="chkVerifyKeymap" class="select-pill">
+            <option value="skip">➖ Not Tested</option>
+            <option value="works">✅ Works</option>
+            <option value="broken">❌ Broken</option>
+          </select>
+        </div>
+      </div>
+
+      <textarea id="verifyNotesInput" class="hex-input" rows="3" placeholder="Optional notes (e.g. layout ANSI/ISO, firmware version, anything weird)..."></textarea>
+
+      <div class="modal-footer">
+        <button id="btnCancelVerify" class="btn btn-secondary">Cancel</button>
+        <button id="btnSubmitVerify" class="btn btn-primary">Send Verification Report on GitHub</button>
       </div>
     </div>
   </div>
