@@ -77,9 +77,17 @@ const F_ROW_TKL = [
   k('Pause', 'Pse', 0x48, 1, false),
 ];
 
+const ROW_MODS_FN = [
+  k('ControlLeft', 'LCtrl', 0xe0, 1.25), k('MetaLeft', 'Win', 0xe3, 1.25),
+  k('AltLeft', 'LAlt', 0xe2, 1.25), k('Space', 'Space', 0x2c, 6.25),
+  k('AltRight', 'RAlt', 0xe6, 1.25), k('FnKey', 'Fn', 0xf0, 1.25),
+  k('ContextMenu', 'Menu', 0x65, 1.25), k('ControlRight', 'RCtrl', 0xe4, 1.25),
+];
+
 export const KEYBOARD_MODELS = {
   apex_pro_tkl: {
     id: 'apex_pro_tkl',
+    brand: 'SteelSeries',
     name: 'Apex Pro TKL (2023)',
     subtitle: 'OmniPoint 2.0 · 80% Tenkeyless · OLED Smart Display',
     hasOled: true,
@@ -97,11 +105,12 @@ export const KEYBOARD_MODELS = {
 
   apex_pro_mini: {
     id: 'apex_pro_mini',
+    brand: 'SteelSeries',
     name: 'Apex Pro Mini (60%)',
     subtitle: 'OmniPoint 2.0 · 60% Compact · All 61 Magnetic Keys',
     hasOled: false,
     layoutClass: 'layout-mini',
-    pids: [0x162a, 0x162c],
+    pids: [0x161e, 0x1620, 0x162a, 0x162c],
     rows: [
       [k('Escape', 'Esc', 0x29), ...ROW_NUM.slice(1)],
       ROW_QWERTY,
@@ -111,8 +120,89 @@ export const KEYBOARD_MODELS = {
     ],
   },
 
+  wooting_60he: {
+    id: 'wooting_60he',
+    brand: 'Wooting',
+    name: 'Wooting 60HE+',
+    subtitle: 'Lekker Hall-Effect · 60% Compact · Rapid Trigger',
+    hasOled: false,
+    layoutClass: 'layout-mini',
+    pids: [0x1310, 0x1312],
+    rows: [
+      [k('Escape', 'Esc', 0x29), ...ROW_NUM.slice(1)],
+      ROW_QWERTY,
+      ROW_HOME,
+      ROW_BOTTOM,
+      ROW_MODS_FN,
+    ],
+  },
+
+  keychron_q1_he: {
+    id: 'keychron_q1_he',
+    brand: 'Keychron',
+    name: 'Keychron Q1 HE (75%)',
+    subtitle: 'Gateron Magnetic · 75% Exploded · VIA / QMK',
+    hasOled: false,
+    layoutClass: 'layout-tkl',
+    pids: [],
+    rows: [
+      [
+        k('Escape', 'Esc', 0x29), sp(0.35),
+        k('F1', 'F1', 0x3a), k('F2', 'F2', 0x3b), k('F3', 'F3', 0x3c), k('F4', 'F4', 0x3d), sp(0.25),
+        k('F5', 'F5', 0x3e), k('F6', 'F6', 0x3f), k('F7', 'F7', 0x40), k('F8', 'F8', 0x41), sp(0.25),
+        k('F9', 'F9', 0x42), k('F10', 'F10', 0x43), k('F11', 'F11', 0x44), k('F12', 'F12', 0x45), sp(0.25),
+        k('Delete', 'Del', 0x4c),
+      ],
+      [...ROW_NUM, sp(0.25), k('Home', 'Hm', 0x4a)],
+      [...ROW_QWERTY, sp(0.25), k('PageUp', 'PgU', 0x4b)],
+      [...ROW_HOME, sp(0.25), k('PageDown', 'PgD', 0x4e)],
+      [
+        k('ShiftLeft', 'LShift', 0xe1, 2.25), k('KeyZ', 'Z', 0x1d), k('KeyX', 'X', 0x1b),
+        k('KeyC', 'C', 0x06), k('KeyV', 'V', 0x19), k('KeyB', 'B', 0x05),
+        k('KeyN', 'N', 0x11), k('KeyM', 'M', 0x10), k('Comma', ',', 0x36),
+        k('Period', '.', 0x37), k('Slash', '/', 0x38), k('ShiftRight', 'RShift', 0xe5, 1.75),
+        k('ArrowUp', '▲', 0x52), sp(0.25), k('End', 'End', 0x4d),
+      ],
+      [
+        k('ControlLeft', 'LCtrl', 0xe0, 1.25), k('MetaLeft', 'Win', 0xe3, 1.25),
+        k('AltLeft', 'LAlt', 0xe2, 1.25), k('Space', 'Space', 0x2c, 6.25),
+        k('AltRight', 'RAlt', 0xe6, 1), k('FnKey', 'Fn', 0xf0, 1), k('ControlRight', 'RCtrl', 0xe4, 1),
+        k('ArrowLeft', '◄', 0x50), k('ArrowDown', '▼', 0x51), k('ArrowRight', '►', 0x4f),
+      ],
+    ],
+  },
+
+  custom_qmk: {
+    id: 'custom_qmk',
+    brand: 'VIA / QMK',
+    name: 'Custom 65% QMK',
+    subtitle: 'VIA / Vial Raw HID · 65% Compact + Arrows',
+    hasOled: false,
+    layoutClass: 'layout-mini',
+    pids: [],
+    rows: [
+      [k('Escape', 'Esc', 0x29), ...ROW_NUM.slice(1), k('Delete', 'Del', 0x4c)],
+      [...ROW_QWERTY, k('PageUp', 'PgU', 0x4b)],
+      [...ROW_HOME, k('PageDown', 'PgD', 0x4e)],
+      [
+        k('ShiftLeft', 'LShift', 0xe1, 2.25), k('KeyZ', 'Z', 0x1d), k('KeyX', 'X', 0x1b),
+        k('KeyC', 'C', 0x06), k('KeyV', 'V', 0x19), k('KeyB', 'B', 0x05),
+        k('KeyN', 'N', 0x11), k('KeyM', 'M', 0x10), k('Comma', ',', 0x36),
+        k('Period', '.', 0x37), k('Slash', '/', 0x38), k('ShiftRight', 'RShift', 0xe5, 1.75),
+        k('ArrowUp', '▲', 0x52), k('End', 'End', 0x4d),
+      ],
+      [
+        k('ControlLeft', 'LCtrl', 0xe0, 1.25), k('MetaLeft', 'Win', 0xe3, 1.25),
+        k('AltLeft', 'LAlt', 0xe2, 1.25), k('Space', 'Space', 0x2c, 6.25),
+        k('AltRight', 'RAlt', 0xe6, 1), k('FnKey', 'Fn', 0xf0, 1), k('ControlRight', 'RCtrl', 0xe4, 1),
+        k('ArrowLeft', '◄', 0x50), k('ArrowDown', '▼', 0x51), k('ArrowRight', '►', 0x4f),
+      ],
+    ],
+  },
+
   apex_pro_full: {
     id: 'apex_pro_full',
+    brand: 'SteelSeries',
     name: 'Apex Pro Full-Size',
     subtitle: 'OmniPoint · 100% Full Layout · Numpad + OLED Display',
     hasOled: true,

@@ -135,6 +135,23 @@ html, body {
   background: var(--border-subtle);
 }
 
+.active-kb-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 11px;
+  border-radius: 8px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+}
+
+.active-kb-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
 .model-selector-wrap {
   display: flex;
   flex-direction: column;
@@ -2072,6 +2089,114 @@ html, body {
   }
   .bridge-showcase-right {
     padding-top: 0;
+  }
+
+  /* Mobile Landing & Download Responsive Layout */
+  html, body {
+    overflow-y: auto;
+  }
+
+  .landing-screen {
+    height: auto;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .landing-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    height: auto;
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .landing-nav-links {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+    gap: 16px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    flex-wrap: wrap;
+  }
+
+  .landing-bridge-pill {
+    display: none;
+  }
+
+  .landing-nav-actions .btn {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+
+  .landing-hero {
+    padding: 24px 16px 20px;
+    justify-content: flex-start;
+  }
+
+  .hero-title {
+    font-size: clamp(30px, 8.5vw, 42px);
+  }
+
+  .hero-subtitle {
+    font-size: 13px;
+    margin-bottom: 18px;
+  }
+
+  .hero-cta-row {
+    width: 100%;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .hero-cta-row .btn-lg {
+    width: 100%;
+    max-width: 300px;
+    justify-content: center;
+  }
+
+  .kb-carousel-stage {
+    margin-top: 20px;
+    overflow: hidden;
+  }
+
+  .kb-carousel-track {
+    height: 150px;
+  }
+
+  .carousel-kb-card {
+    width: min(78vw, 280px);
+    height: 130px;
+  }
+
+  .landing-footer {
+    padding: 14px 12px 18px;
+  }
+
+  .landing-footer-count {
+    text-align: center;
+    padding: 0 10px;
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+
+  .topbar {
+    height: auto;
+    padding: 10px 12px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .topbar-left, .topbar-right {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .divider-v {
+    display: none;
   }
 }
 

@@ -141,10 +141,11 @@ export class AppStore {
     this.listeners = new Set();
     const saved = this.load();
     this.state = saved || {
-      modelId: 'apex_pro_tkl',
+      modelId: 'apex_pro_mini',
+      activeKeyboardName: 'SteelSeries Apex Pro Mini',
       activeTab: 'actuation',
       activeProfileIndex: 0,
-      profiles: createInitialProfiles('apex_pro_tkl'),
+      profiles: createInitialProfiles('apex_pro_mini'),
       selectedKeys: ['KeyW', 'KeyA', 'KeyS', 'KeyD'],
       dirty: false,
       liveKeyTest: true,
@@ -159,7 +160,8 @@ export class AppStore {
       const parsed = JSON.parse(raw);
       if (!parsed.profiles || !Array.isArray(parsed.profiles)) return null;
       return {
-        modelId: parsed.modelId || 'apex_pro_tkl',
+        modelId: parsed.modelId || 'apex_pro_mini',
+        activeKeyboardName: parsed.activeKeyboardName || '',
         activeTab: 'actuation',
         activeProfileIndex: parsed.activeProfileIndex || 0,
         profiles: parsed.profiles,
@@ -178,6 +180,7 @@ export class AppStore {
         STORAGE_KEY,
         JSON.stringify({
           modelId: this.state.modelId,
+          activeKeyboardName: this.state.activeKeyboardName || '',
           activeProfileIndex: this.state.activeProfileIndex,
           profiles: this.state.profiles,
         })
@@ -250,11 +253,17 @@ export class AppStore {
     this.emit();
   }
 
-  setModel(modelId) {
+  setModel(modelId, displayName = '') {
     this.state.modelId = modelId;
+    if (displayName) this.state.activeKeyboardName = displayName;
     this.ensureModelKeys(modelId);
     const valid = new Set(getOmniKeys(modelId).map((k) => k.code));
     this.state.selectedKeys = this.state.selectedKeys.filter((c) => valid.has(c));
+    this.emit();
+  }
+
+  setActiveKeyboardName(name) {
+    this.state.activeKeyboardName = name || '';
     this.emit();
   }
 

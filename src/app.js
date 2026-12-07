@@ -3,7 +3,7 @@
  */
 
 import { AppStore, WASD_KEYS, FPS_CLUSTER, MODIFIER_KEYS, QUICK_PRESETS } from './state/store.js';
-import { getOmniKeys, findKeyDef } from './models/keyboards.js';
+import { KEYBOARD_MODELS, getOmniKeys, findKeyDef } from './models/keyboards.js';
 import { SteelSeriesHidDriver } from './hid/steelseriesHid.js';
 import { KeyboardView } from './ui/keyboardView.js';
 import { SwitchVisualizer } from './ui/switchVisualizer.js';
@@ -18,7 +18,7 @@ const store = new AppStore();
 const hid = new SteelSeriesHidDriver();
 
 // DOM references
-const modelSelect = document.getElementById('modelSelect');
+const activeKeyboardName = document.getElementById('activeKeyboardName');
 const profileBar = document.getElementById('profileBar');
 const connectionBadge = document.getElementById('connectionBadge');
 const connectionLabel = document.getElementById('connectionLabel');
@@ -28,7 +28,7 @@ const btnCheckUpdates = document.getElementById('btnCheckUpdates');
 const btnVerifyDevice = document.getElementById('btnVerifyDevice');
 const btnSaveKeyboard = document.getElementById('btnSaveKeyboard');
 
-const APP_VERSION = '0.8.0';
+const APP_VERSION = '0.9.0';
 const VERSION_MANIFEST_URL = 'https://raw.githubusercontent.com/bobcodeemail/OpenKeyboard/main/version.json';
 const GITHUB_RELEASES_API = 'https://api.github.com/repos/bobcodeemail/OpenKeyboard/releases/latest';
 const landingScreen = document.getElementById('landingScreen');
@@ -801,7 +801,13 @@ function renderInspectorTab() {
 
 /* ==================== Global Event Wiring ==================== */
 function renderAll() {
-  modelSelect.value = store.state.modelId;
+  const model = KEYBOARD_MODELS[store.state.modelId] || KEYBOARD_MODELS.apex_pro_mini;
+  if (activeKeyboardName) {
+    activeKeyboardName.textContent =
+      (hid.isConnected && hid.connectedName) ||
+      store.state.activeKeyboardName ||
+      model.name;
+  }
   dirtyDot.classList.toggle('hidden', !store.state.dirty);
 
   const count = store.state.selectedKeys.length;
@@ -824,11 +830,7 @@ hid.subscribe(() => {
   if (store.state.activeTab === 'inspector') renderInspectorTab();
 });
 
-// Model switcher
-modelSelect.addEventListener('change', () => {
-  store.setModel(modelSelect.value);
-  showToast(`Switched layout to ${modelSelect.options[modelSelect.selectedIndex].text}`, 'info');
-});
+// (Keyboard layout automatically follows the connected or chosen keyboard)
 
 // Nav rail tabs
 document.querySelectorAll('.nav-item').forEach((btn) => {
@@ -965,7 +967,8 @@ async function openBridgePicker() {
       `;
       btn.addEventListener('click', async () => {
         const res = hid.connectBridgeDevice(dev);
-        if (res.detectedModelId) store.setModel(res.detectedModelId);
+        const inferredModel = inferModelForDevice(dev, res.detectedModelId);
+        store.setModel(inferredModel, dev.displayName || res.productName);
         bridgeModal.classList.add('hidden');
         enterConfigurator();
         showToast(
@@ -1090,10 +1093,10 @@ btnConnectHid.addEventListener('click', async () => {
   try {
     const res = await hid.connectWebHid();
     if (!res) return;
-    if (res.detectedModelId) store.setModel(res.detectedModelId);
+    store.setModel(inferModelForDevice(res, res.detectedModelId), res.productName);
     showToast(`Connected to ${res.productName} via WebHID!`, 'success');
   } catch (err) {
-    showToast(err.message || 'Could not connect. Run start.bat to enable the Firefox HID Bridge.', 'warn');
+    showToast(err.message || 'Could not connect. Run OpenKeyboard.exe to enable the Firefox HID Bridge.', 'warn');
   }
 });
 
@@ -1173,23 +1176,34 @@ const SHOWCASE_KEYBOARDS = [
   },
   {
     name: 'Wooting 60HE+',
-    modelId: 'apex_pro_mini',
+    modelId: 'wooting_60he',
     status: 'untested',
     image: './assets/keyboards/wooting-60he.png',
   },
   {
     name: 'Keychron Q1 HE (VIA/QMK)',
-    modelId: 'apex_pro_tkl',
+    modelId: 'keychron_q1_he',
     status: 'untested',
     image: './assets/keyboards/keychron-q1-he.png',
   },
   {
     name: 'VIA / Vial Custom QMK',
-    modelId: 'apex_pro_tkl',
+    modelId: 'custom_qmk',
     status: 'untested',
     image: './assets/keyboards/custom-qmk.png',
   },
 ];
+
+function inferModelForDevice(dev, detectedModelId) {
+  if (detectedModelId && KEYBOARD_MODELS[detectedModelId]) return detectedModelId;
+  const label = `${dev?.displayName || ''} ${dev?.productName || ''}`.toLowerCase();
+  if (label.includes('wooting')) return 'wooting_60he';
+  if (label.includes('keychron') || label.includes('q1') || label.includes('75')) return 'keychron_q1_he';
+  if (label.includes('tkl')) return 'apex_pro_tkl';
+  if (label.includes('full')) return 'apex_pro_full';
+  if (dev?.driver === 'via') return 'custom_qmk';
+  return 'apex_pro_mini';
+}
 
 let carouselIndex = 0;
 let carouselTimer = null;
@@ -1242,7 +1256,7 @@ function renderCarousel() {
       card.innerHTML = `<img src="${kb.image}" alt="${kb.name}" class="carousel-kb-img" draggable="false" />`;
       card.addEventListener('click', () => {
         if (idx === carouselIndex) {
-          store.setModel(kb.modelId);
+          store.setModel(kb.modelId, kb.name);
           enterConfigurator();
         } else {
           carouselIndex = idx;
@@ -1318,6 +1332,22 @@ function showDownload() {
 }
 
 async function scanLandingUsbDevices() {
+  const isLocalOrigin = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+
+  // Only probe localhost:8080 automatically when served locally by OpenKeyboard Bridge.
+  // On openkeyboard.app, wait until the user clicks Connect so the browser never shows
+  // an unsolicited "access other apps and services on this device" prompt on page load!
+  if (!isLocalOrigin) {
+    if (landingBridgePill && landingBridgeText) {
+      landingBridgePill.classList.remove('online');
+      landingBridgeText.textContent = hid.isWebHidSupported
+        ? 'WebHID Ready'
+        : 'Bridge Ready (Click Connect)';
+    }
+    if (landingDetectedWrap) landingDetectedWrap.classList.add('hidden');
+    return;
+  }
+
   const bridgeUp = await hid.probeBridge();
   if (landingBridgePill && landingBridgeText) {
     landingBridgePill.classList.toggle('online', bridgeUp);
@@ -1349,7 +1379,8 @@ async function scanLandingUsbDevices() {
       `;
       btn.addEventListener('click', async () => {
         const res = hid.connectBridgeDevice(dev);
-        if (res.detectedModelId) store.setModel(res.detectedModelId);
+        const inferredModel = inferModelForDevice(dev, res.detectedModelId);
+        store.setModel(inferredModel, dev.displayName || res.productName);
         enterConfigurator();
         showToast(`Connected to ${res.productName}!`, isVer ? 'success' : 'info');
         if (res.driver === 'steelseries') await syncFromKeyboard(true);
@@ -1366,15 +1397,23 @@ async function scanLandingUsbDevices() {
   }
 }
 
-if (btnLandingOpenApp) btnLandingOpenApp.addEventListener('click', enterConfigurator);
-if (btnHeroDemo) btnHeroDemo.addEventListener('click', enterConfigurator);
+function enterDemoWithActiveCarousel() {
+  if (!hid.isConnected) {
+    const active = SHOWCASE_KEYBOARDS[carouselIndex];
+    if (active) store.setModel(active.modelId, active.name);
+  }
+  enterConfigurator();
+}
+
+if (btnLandingOpenApp) btnLandingOpenApp.addEventListener('click', enterDemoWithActiveCarousel);
+if (btnHeroDemo) btnHeroDemo.addEventListener('click', enterDemoWithActiveCarousel);
 if (btnBackHome) btnBackHome.addEventListener('click', showLanding);
 if (btnTopHome) btnTopHome.addEventListener('click', showLanding);
 if (btnNavDownload) btnNavDownload.addEventListener('click', showDownload);
 if (btnDlLogoHome) btnDlLogoHome.addEventListener('click', showLanding);
 if (btnDlBackHome) btnDlBackHome.addEventListener('click', showLanding);
-if (btnDlOpenApp) btnDlOpenApp.addEventListener('click', enterConfigurator);
-if (btnDlHeroOpenApp) btnDlHeroOpenApp.addEventListener('click', enterConfigurator);
+if (btnDlOpenApp) btnDlOpenApp.addEventListener('click', enterDemoWithActiveCarousel);
+if (btnDlHeroOpenApp) btnDlHeroOpenApp.addEventListener('click', enterDemoWithActiveCarousel);
 if (btnHeroConnect) {
   btnHeroConnect.addEventListener('click', async () => {
     const bridgeUp = await hid.probeBridge();
@@ -1384,7 +1423,7 @@ if (btnHeroConnect) {
       try {
         const res = await hid.connectWebHid();
         if (!res) return;
-        if (res.detectedModelId) store.setModel(res.detectedModelId);
+        store.setModel(inferModelForDevice(res, res.detectedModelId), res.productName);
         enterConfigurator();
         showToast(`Connected to ${res.productName} via WebHID!`, 'success');
       } catch (err) {

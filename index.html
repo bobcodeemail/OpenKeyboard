@@ -86,7 +86,7 @@
       </div>
 
       <div class="hero-compat-note">
-        <span>Works natively in Chrome &amp; Edge (WebHID) · Firefox supported via optional OpenKeyboard Bridge · v0.8.0</span>
+        <span>Works natively in Chrome &amp; Edge (WebHID) · Firefox supported via optional OpenKeyboard Bridge · v0.9.0</span>
       </div>
 
       <!-- Auto-detected USB keyboards (populated live if plugged in!) -->
@@ -116,8 +116,10 @@
         <div class="brand-marquee-track">
           <div class="brand-marquee-group">
             <span>SteelSeries</span><span>Keychron</span><span>Wooting</span><span>VIA</span><span>Vial</span><span>QMK</span><span>NuPhy</span><span>Akko</span><span>MonsGeek</span><span>Glorious</span><span>Meletrix</span><span>Mode</span><span>KBDFans</span><span>Lemokey</span>
+            <span>SteelSeries</span><span>Keychron</span><span>Wooting</span><span>VIA</span><span>Vial</span><span>QMK</span><span>NuPhy</span><span>Akko</span><span>MonsGeek</span><span>Glorious</span><span>Meletrix</span><span>Mode</span><span>KBDFans</span><span>Lemokey</span>
           </div>
           <div class="brand-marquee-group" aria-hidden="true">
+            <span>SteelSeries</span><span>Keychron</span><span>Wooting</span><span>VIA</span><span>Vial</span><span>QMK</span><span>NuPhy</span><span>Akko</span><span>MonsGeek</span><span>Glorious</span><span>Meletrix</span><span>Mode</span><span>KBDFans</span><span>Lemokey</span>
             <span>SteelSeries</span><span>Keychron</span><span>Wooting</span><span>VIA</span><span>Vial</span><span>QMK</span><span>NuPhy</span><span>Akko</span><span>MonsGeek</span><span>Glorious</span><span>Meletrix</span><span>Mode</span><span>KBDFans</span><span>Lemokey</span>
           </div>
         </div>
@@ -211,7 +213,7 @@
           </p>
 
           <div class="bridge-meta-pill">
-            <span>Single standalone .exe · Zero dependencies · v0.8.0</span>
+            <span>Single standalone .exe · Zero dependencies · v0.9.0</span>
           </div>
 
           <div class="bridge-dl-actions">
@@ -237,7 +239,7 @@
             <summary>Installing Bridge</summary>
             <ol class="bridge-steps">
               <li>Download <strong>OpenKeyboard.exe</strong> using the button above.</li>
-              <li>Close <strong>SteelSeries GG</strong> from the system tray so it doesn't hold the USB interface.</li>
+              <li>Close any existing <strong>keyboard software</strong> from the system tray so it doesn't hold the USB interface.</li>
               <li>Double-click <strong>OpenKeyboard.exe</strong> — it docks in your system tray and opens OpenKeyboard automatically.</li>
               <li>Optionally enable <strong>Start OpenKeyboard with Windows</strong> inside the tray popup.</li>
             </ol>
@@ -284,14 +286,10 @@
 
         <div class="divider-v"></div>
 
-        <!-- Model Switcher -->
-        <div class="model-selector-wrap">
-          <label for="modelSelect" class="micro-label">KEYBOARD</label>
-          <select id="modelSelect" class="select-pill" aria-label="Select SteelSeries Apex Pro Model">
-            <option value="apex_pro_tkl">Apex Pro TKL (2023)</option>
-            <option value="apex_pro_mini">Apex Pro Mini (60%)</option>
-            <option value="apex_pro_full">Apex Pro Full-Size</option>
-          </select>
+        <!-- Active Keyboard Indicator (auto-reflects chosen or connected keyboard) -->
+        <div class="active-kb-pill" title="Active keyboard layout">
+          <span class="micro-label">KEYBOARD</span>
+          <span id="activeKeyboardName" class="active-kb-name">SteelSeries Apex Pro Mini</span>
         </div>
 
         <!-- Profile Switcher -->
@@ -300,14 +298,14 @@
 
       <div class="topbar-right">
         <button id="btnVerifyDevice" class="chip-btn verify-pill hidden" title="Test this keyboard and send a verification report to GitHub">⚠ Untested · Verify / Report</button>
-        <button id="btnCheckUpdates" class="chip-btn" title="Check GitHub for a newer version of OpenKeyboard">v0.8.0 · Check Updates</button>
+        <button id="btnCheckUpdates" class="chip-btn" title="Check GitHub for a newer version of OpenKeyboard">v0.9.0 · Check Updates</button>
 
         <div id="connectionBadge" class="conn-badge demo" title="Connection status">
           <span class="conn-dot"></span>
           <span id="connectionLabel">Demo Mode</span>
         </div>
 
-        <button id="btnConnectHid" class="btn btn-secondary" title="Connect a SteelSeries Apex Pro via WebHID">
+        <button id="btnConnectHid" class="btn btn-secondary" title="Connect your keyboard via USB">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 2v10m0 0l3-3m-3 3l-3-3M5 12v4a2 2 0 002 2h10a2 2 0 002-2v-4" />
             <circle cx="12" cy="21" r="1" />

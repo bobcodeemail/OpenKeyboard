@@ -140,6 +140,15 @@ export class KeyboardView {
       this.renderedModelId = model.id;
     }
 
+    const etch = this.chassisEl.querySelector('.kb-brand-etch');
+    if (etch) {
+      const customLabel = this.store.state.activeKeyboardName;
+      const brandPrefix = (model.brand || 'OPENKEYBOARD').toUpperCase();
+      etch.textContent = customLabel
+        ? customLabel.toUpperCase()
+        : `${brandPrefix} · ${model.name.toUpperCase()}`;
+    }
+
     this.updateKeys();
     this.updateOled();
   }
@@ -156,7 +165,8 @@ export class KeyboardView {
 
     const etch = document.createElement('span');
     etch.className = 'kb-brand-etch';
-    etch.textContent = `STEELSERIES · ${model.name.toUpperCase()}`;
+    const brandPrefix = (model.brand || 'OPENKEYBOARD').toUpperCase();
+    etch.textContent = `${brandPrefix} · ${model.name.toUpperCase()}`;
     topDeck.appendChild(etch);
 
     if (model.hasOled) {
