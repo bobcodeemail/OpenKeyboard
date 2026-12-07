@@ -4,7 +4,7 @@ A lightweight, Wootility-style universal web configurator + native Windows Syste
 
 ## Quick Start (Windows — Single File!)
 
-1. Download **`OpenKeyboard.exe`** from [Releases](https://github.com/bobcodeemail/apexility/releases/latest) — no zip, no installer, no dependencies!
+1. Download **`OpenKeyboard.exe`** from [Releases](https://github.com/bobcodeemail/OpenKeyboard/releases/latest) — no zip, no installer, no dependencies!
 2. If using a SteelSeries keyboard, exit **SteelSeries GG** from the system tray so it doesn't overwrite RGB or lock the USB interface.
 3. Double-click **`OpenKeyboard.exe`** — it runs silently in the **Windows System Tray**, serves the embedded web UI on `http://localhost:8080`, and opens your browser automatically.
 4. Click **Connect USB** and select your keyboard.

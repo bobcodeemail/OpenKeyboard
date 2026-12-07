@@ -1392,6 +1392,341 @@ html, body {
   font-weight: 500;
 }
 
+.brand-home-btn {
+  background: transparent;
+  border: none;
+  padding: 2px 4px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.14s ease;
+}
+
+.brand-home-btn:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* ==================== OpenMouse-Style Landing / Chooser Screen ==================== */
+.landing-screen {
+  position: relative;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background:
+    radial-gradient(900px 460px at 50% 4%, rgba(255, 85, 0, 0.13), transparent 68%),
+    radial-gradient(600px 360px at 50% 78%, rgba(0, 210, 255, 0.07), transparent 72%),
+    #07080b;
+  overflow: hidden;
+}
+
+/* Subtle dot-matrix side wings (OpenMouse-inspired in orange/slate) */
+.dot-wing {
+  position: absolute;
+  top: 70px;
+  bottom: 90px;
+  width: 240px;
+  pointer-events: none;
+  opacity: 0.42;
+  background-image: radial-gradient(rgba(255, 107, 26, 0.55) 1.2px, transparent 1.2px);
+  background-size: 14px 14px;
+}
+
+.dot-wing-left {
+  left: -10px;
+  mask-image: radial-gradient(ellipse at 0% 50%, black 10%, transparent 72%);
+  -webkit-mask-image: radial-gradient(ellipse at 0% 50%, black 10%, transparent 72%);
+}
+
+.dot-wing-right {
+  right: -10px;
+  mask-image: radial-gradient(ellipse at 100% 35%, black 10%, transparent 72%);
+  -webkit-mask-image: radial-gradient(ellipse at 100% 35%, black 10%, transparent 72%);
+}
+
+.landing-nav {
+  height: 62px;
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(11, 13, 18, 0.72);
+  backdrop-filter: blur(14px);
+  z-index: 10;
+}
+
+.landing-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.nav-link {
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: color 0.15s ease;
+}
+
+.nav-link:hover {
+  color: var(--text-primary);
+}
+
+.landing-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.landing-bridge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.landing-bridge-pill.online {
+  color: var(--green);
+  border-color: rgba(34, 211, 122, 0.32);
+  background: var(--green-soft);
+}
+
+.landing-bridge-pill.online .conn-dot {
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+}
+
+.landing-hero {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 12px 24px 0;
+  z-index: 5;
+}
+
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-bottom: 16px;
+}
+
+.hero-badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-bright);
+  box-shadow: 0 0 10px var(--accent);
+}
+
+.hero-title {
+  font-family: var(--font-display);
+  font-size: clamp(36px, 4.8vw, 58px);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+  margin-bottom: 14px;
+}
+
+.hero-subtitle {
+  max-width: 540px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  margin-bottom: 22px;
+}
+
+.hero-cta-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.btn-lg {
+  padding: 10px 20px;
+  font-size: 13.5px;
+  border-radius: 9px;
+}
+
+.hero-compat-note {
+  margin-top: 10px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+/* Detected USB cards right on hero */
+.landing-detected-wrap {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.landing-detected-list {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.detected-usb-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(23, 27, 36, 0.92);
+  border: 1px solid rgba(255, 85, 0, 0.4);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.detected-usb-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-bright);
+}
+
+/* 3D Rotating Keyboard Showcase Carousel */
+.kb-carousel-stage {
+  width: 100%;
+  max-width: 1040px;
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.kb-carousel-track {
+  position: relative;
+  width: 100%;
+  height: 175px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1100px;
+}
+
+.carousel-kb-card {
+  position: absolute;
+  width: 270px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #1a1e28 0%, #0e1016 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.72);
+  cursor: pointer;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.65s ease, filter 0.65s ease, border-color 0.25s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.carousel-kb-card.is-center {
+  border-color: rgba(255, 107, 26, 0.55);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.8),
+    0 0 36px rgba(255, 85, 0, 0.22);
+}
+
+.carousel-kb-card:hover {
+  border-color: var(--accent-bright);
+}
+
+.carousel-caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* Bottom Brand Marquee */
+.landing-footer {
+  padding: 12px 0 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(9, 10, 14, 0.85);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  z-index: 10;
+}
+
+.landing-footer-count {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.landing-footer-count strong {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 85, 0, 0.55);
+  text-underline-offset: 3px;
+}
+
+.brand-marquee {
+  width: 100%;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent 0%, black 12%, black 88%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, black 12%, black 88%, transparent 100%);
+}
+
+.brand-marquee-track {
+  display: flex;
+  align-items: center;
+  gap: 44px;
+  width: max-content;
+  animation: marqueeScroll 32s linear infinite;
+}
+
+.brand-marquee-track span {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+  white-space: nowrap;
+  transition: color 0.15s ease;
+}
+
+.brand-marquee-track span:hover {
+  color: var(--text-primary);
+}
+
+@keyframes marqueeScroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
 .modal-footer {
   display: flex;
   align-items: center;

@@ -10,11 +10,104 @@
   <link rel="stylesheet" href="./styles/main.css" />
 </head>
 <body>
-  <div id="app" class="app-shell">
+  <!-- ==================== Landing / Keyboard Chooser Screen ==================== -->
+  <div id="landingScreen" class="landing-screen">
+    <div class="dot-wing dot-wing-left" aria-hidden="true"></div>
+    <div class="dot-wing dot-wing-right" aria-hidden="true"></div>
+
+    <!-- Landing Navbar -->
+    <header class="landing-nav">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <rect x="2" y="2" width="20" height="20" rx="5" fill="url(#landBrandGrad)" />
+            <path d="M7.5 16.5L12 6.5L16.5 16.5M9.2 13.3H14.8" stroke="#0B0C0E" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+            <defs>
+              <linearGradient id="landBrandGrad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#FF7426" />
+                <stop offset="1" stop-color="#FF3D00" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <span class="brand-name" style="font-size:15px;">OpenKeyboard</span>
+      </div>
+
+      <div class="landing-nav-links">
+        <a href="https://github.com/bobcodeemail/OpenKeyboard#supported-ecosystems--verification-status" target="_blank" rel="noopener" class="nav-link">Supported Devices</a>
+        <a href="https://github.com/bobcodeemail/OpenKeyboard/releases" target="_blank" rel="noopener" class="nav-link">Releases</a>
+        <a href="https://github.com/bobcodeemail/OpenKeyboard" target="_blank" rel="noopener" class="nav-link">GitHub</a>
+      </div>
+
+      <div class="landing-nav-actions">
+        <span id="landingBridgePill" class="landing-bridge-pill">
+          <span class="conn-dot"></span>
+          <span id="landingBridgeText">Checking Bridge...</span>
+        </span>
+        <button id="btnLandingOpenApp" class="btn btn-primary">Open the app →</button>
+      </div>
+    </header>
+
+    <!-- Hero Center -->
+    <main class="landing-hero">
+      <div class="hero-badge">
+        <span class="hero-badge-dot"></span>
+        <span>Free · Open source · No vendor bloatware</span>
+      </div>
+
+      <h1 class="hero-title">One app for<br />every keyboard.</h1>
+
+      <p class="hero-subtitle">
+        OpenKeyboard runs in Firefox, Chrome &amp; Edge — Actuation, Rapid Trigger, Rapid Tap, Keymaps, and 25 FPS RGB for Hall-effect &amp; VIA/QMK keyboards, with no accounts and no telemetry.
+      </p>
+
+      <div class="hero-cta-row">
+        <button id="btnHeroConnect" class="btn btn-primary btn-lg">Connect your keyboard →</button>
+        <button id="btnHeroDemo" class="btn btn-secondary btn-lg">Explore in Demo Mode</button>
+      </div>
+
+      <div class="hero-compat-note">
+        <span>Works in Firefox (via OpenKeyboard Bridge), Chrome, Edge &amp; Opera · v0.6.0</span>
+      </div>
+
+      <!-- Auto-detected USB keyboards (populated live if plugged in!) -->
+      <div id="landingDetectedWrap" class="landing-detected-wrap hidden">
+        <div class="micro-label" style="margin-bottom:6px;">DETECTED ON USB — CLICK TO CONFIGURE</div>
+        <div id="landingDetectedList" class="landing-detected-list"></div>
+      </div>
+
+      <!-- 3D Rotating Keyboard Showcase Carousel -->
+      <section class="kb-carousel-stage" aria-label="Supported keyboard showcase">
+        <div id="kbCarouselTrack" class="kb-carousel-track">
+          <!-- Rendered & rotated smoothly by app.js -->
+        </div>
+        <div class="carousel-caption">
+          <span id="carouselActiveName" class="carousel-active-name">SteelSeries Apex Pro Mini</span>
+          <span id="carouselActiveBadge" class="badge-verified">VERIFIED</span>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Infinite Brand Marquee -->
+    <footer class="landing-footer">
+      <div class="landing-footer-count">
+        Works with <strong>1,500+</strong> keyboards via <strong>SteelSeries</strong>, <strong>VIA / Vial / QMK</strong>, <strong>Keychron</strong> &amp; <strong>Wooting</strong>.
+      </div>
+      <div class="brand-marquee">
+        <div class="brand-marquee-track">
+          <span>SteelSeries</span><span>Keychron</span><span>Wooting</span><span>VIA</span><span>Vial</span><span>QMK</span><span>NuPhy</span><span>Akko</span><span>MonsGeek</span><span>Glorious</span><span>Meletrix</span><span>Mode</span><span>KBDFans</span><span>Lemokey</span>
+          <span>SteelSeries</span><span>Keychron</span><span>Wooting</span><span>VIA</span><span>Vial</span><span>QMK</span><span>NuPhy</span><span>Akko</span><span>MonsGeek</span><span>Glorious</span><span>Meletrix</span><span>Mode</span><span>KBDFans</span><span>Lemokey</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== Main Configurator Screen ==================== -->
+  <div id="app" class="app-shell hidden">
     <!-- Top Bar -->
     <header class="topbar">
       <div class="topbar-left">
-        <div class="brand">
+        <button id="btnBackHome" class="brand brand-home-btn" title="Back to Keyboard Selector">
           <div class="brand-mark" aria-hidden="true">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
               <rect x="2" y="2" width="20" height="20" rx="5" fill="url(#brandGrad)" />
@@ -31,7 +124,7 @@
             <span class="brand-name">OPENKEYBOARD</span>
             <span class="brand-tag">UNIVERSAL WEB CONFIGURATOR</span>
           </div>
-        </div>
+        </button>
 
         <div class="divider-v"></div>
 
@@ -51,7 +144,7 @@
 
       <div class="topbar-right">
         <button id="btnVerifyDevice" class="chip-btn verify-pill hidden" title="Test this keyboard and send a verification report to GitHub">⚠ Untested · Verify / Report</button>
-        <button id="btnCheckUpdates" class="chip-btn" title="Check GitHub for a newer version of OpenKeyboard">v0.5.0 · Check Updates</button>
+        <button id="btnCheckUpdates" class="chip-btn" title="Check GitHub for a newer version of OpenKeyboard">v0.6.0 · Check Updates</button>
 
         <div id="connectionBadge" class="conn-badge demo" title="Connection status">
           <span class="conn-dot"></span>

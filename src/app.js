@@ -28,8 +28,21 @@ const btnCheckUpdates = document.getElementById('btnCheckUpdates');
 const btnVerifyDevice = document.getElementById('btnVerifyDevice');
 const btnSaveKeyboard = document.getElementById('btnSaveKeyboard');
 
-const APP_VERSION = '0.5.0';
-const GITHUB_RELEASES_API = 'https://api.github.com/repos/bobcodeemail/apexility/releases/latest';
+const APP_VERSION = '0.6.0';
+const GITHUB_RELEASES_API = 'https://api.github.com/repos/bobcodeemail/OpenKeyboard/releases/latest';
+const landingScreen = document.getElementById('landingScreen');
+const appShell = document.getElementById('app');
+const btnBackHome = document.getElementById('btnBackHome');
+const btnLandingOpenApp = document.getElementById('btnLandingOpenApp');
+const btnHeroConnect = document.getElementById('btnHeroConnect');
+const btnHeroDemo = document.getElementById('btnHeroDemo');
+const landingBridgePill = document.getElementById('landingBridgePill');
+const landingBridgeText = document.getElementById('landingBridgeText');
+const landingDetectedWrap = document.getElementById('landingDetectedWrap');
+const landingDetectedList = document.getElementById('landingDetectedList');
+const kbCarouselTrack = document.getElementById('kbCarouselTrack');
+const carouselActiveName = document.getElementById('carouselActiveName');
+const carouselActiveBadge = document.getElementById('carouselActiveBadge');
 const dirtyDot = document.getElementById('dirtyDot');
 const selectionSummary = document.getElementById('selectionSummary');
 const liveKeyTestToggle = document.getElementById('liveKeyTestToggle');
@@ -946,6 +959,7 @@ async function openBridgePicker() {
         const res = hid.connectBridgeDevice(dev);
         if (res.detectedModelId) store.setModel(res.detectedModelId);
         bridgeModal.classList.add('hidden');
+        enterConfigurator();
         showToast(
           `Connected to ${res.productName} (${res.driver.toUpperCase()} · ${res.status.toUpperCase()})`,
           res.status === 'verified' ? 'success' : 'info'
@@ -1118,7 +1132,244 @@ window.addEventListener('keyup', (ev) => {
   visualizer.triggerKeyPress(false);
 });
 
+/* ==================== Landing Screen & 3D Rotating Carousel ==================== */
+const SHOWCASE_KEYBOARDS = [
+  {
+    name: 'SteelSeries Apex Pro Mini',
+    modelId: 'apex_pro_mini',
+    status: 'verified',
+    accent: '#ff5500',
+    accent2: '#00d2ff',
+    rows: 5,
+    cols: 14,
+  },
+  {
+    name: 'SteelSeries Apex Pro TKL',
+    modelId: 'apex_pro_tkl',
+    status: 'untested',
+    accent: '#ff6b1a',
+    accent2: '#f59e0b',
+    rows: 6,
+    cols: 17,
+  },
+  {
+    name: 'Wooting 60HE+',
+    modelId: 'apex_pro_mini',
+    status: 'untested',
+    accent: '#facc15',
+    accent2: '#ff5500',
+    rows: 5,
+    cols: 14,
+  },
+  {
+    name: 'Keychron Q1 HE (VIA/QMK)',
+    modelId: 'apex_pro_tkl',
+    status: 'untested',
+    accent: '#00d2ff',
+    accent2: '#3b82f6',
+    rows: 6,
+    cols: 15,
+  },
+  {
+    name: 'VIA / Vial Custom QMK',
+    modelId: 'apex_pro_tkl',
+    status: 'untested',
+    accent: '#a855f7',
+    accent2: '#00d2ff',
+    rows: 5,
+    cols: 15,
+  },
+];
+
+let carouselIndex = 0;
+let carouselTimer = null;
+
+function buildMiniKeyboardSvg(kb) {
+  const W = 236;
+  const H = 96;
+  const padX = 10;
+  const padY = 10;
+  const gap = 3;
+  const keyW = (W - padX * 2 - gap * (kb.cols - 1)) / kb.cols;
+  const keyH = (H - padY * 2 - gap * (kb.rows - 1)) / kb.rows;
+
+  let rects = '';
+  for (let r = 0; r < kb.rows; r++) {
+    for (let c = 0; c < kb.cols; c++) {
+      // Skip spacebar middle slots for authentic look
+      if (r === kb.rows - 1 && c >= 4 && c <= 8) continue;
+      const isSpace = r === kb.rows - 1 && c === 3;
+      const w = isSpace ? keyW * 6 + gap * 5 : keyW;
+      const x = padX + c * (keyW + gap);
+      const y = padY + r * (keyH + gap);
+      const isHighlight = (r === 1 && c === 2) || (r === 2 && c >= 1 && c <= 3);
+      const fill = isHighlight ? kb.accent : '#232836';
+      const stroke = isHighlight ? kb.accent2 : 'rgba(255,255,255,0.09)';
+      rects += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${keyH.toFixed(1)}" rx="2.5" fill="${fill}" stroke="${stroke}" stroke-width="0.7" />`;
+    }
+  }
+
+  return `
+    <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" fill="none" aria-hidden="true">
+      <rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="9" fill="#10131b" stroke="url(#grad_${kb.name.replace(/\W+/g, '')})" stroke-width="1.3" />
+      <defs>
+        <linearGradient id="grad_${kb.name.replace(/\W+/g, '')}" x1="0" y1="0" x2="${W}" y2="${H}" gradientUnits="userSpaceOnUse">
+          <stop stop-color="${kb.accent}" stop-opacity="0.85" />
+          <stop offset="1" stop-color="${kb.accent2}" stop-opacity="0.65" />
+        </linearGradient>
+      </defs>
+      ${rects}
+    </svg>
+  `;
+}
+
+function renderCarousel() {
+  if (!kbCarouselTrack) return;
+  if (kbCarouselTrack.children.length === 0) {
+    SHOWCASE_KEYBOARDS.forEach((kb, idx) => {
+      const card = document.createElement('div');
+      card.className = 'carousel-kb-card';
+      card.innerHTML = buildMiniKeyboardSvg(kb);
+      card.addEventListener('click', () => {
+        if (idx === carouselIndex) {
+          store.setModel(kb.modelId);
+          enterConfigurator();
+        } else {
+          carouselIndex = idx;
+          updateCarouselPositions();
+        }
+      });
+      kbCarouselTrack.appendChild(card);
+    });
+  }
+  updateCarouselPositions();
+}
+
+function updateCarouselPositions() {
+  const n = SHOWCASE_KEYBOARDS.length;
+  const cards = kbCarouselTrack.children;
+  for (let i = 0; i < n; i++) {
+    let diff = (i - carouselIndex + n) % n;
+    if (diff > Math.floor(n / 2)) diff -= n;
+
+    const card = cards[i];
+    const abs = Math.abs(diff);
+    const tx = diff * 215;
+    const scale = abs === 0 ? 1.08 : abs === 1 ? 0.84 : 0.66;
+    const opacity = abs === 0 ? 1 : abs === 1 ? 0.58 : 0.22;
+    const rotateY = diff * -16;
+    const zIndex = 10 - abs;
+
+    card.style.transform = `translateX(${tx}px) scale(${scale}) rotateY(${rotateY}deg)`;
+    card.style.opacity = String(opacity);
+    card.style.zIndex = String(zIndex);
+    card.classList.toggle('is-center', abs === 0);
+  }
+
+  const active = SHOWCASE_KEYBOARDS[carouselIndex];
+  if (carouselActiveName) carouselActiveName.textContent = active.name;
+  if (carouselActiveBadge) {
+    carouselActiveBadge.textContent = active.status.toUpperCase();
+    carouselActiveBadge.className = active.status === 'verified' ? 'badge-verified' : 'badge-untested';
+  }
+}
+
+function startCarouselLoop() {
+  if (carouselTimer) clearInterval(carouselTimer);
+  carouselTimer = setInterval(() => {
+    if (landingScreen && !landingScreen.classList.contains('hidden')) {
+      carouselIndex = (carouselIndex + 1) % SHOWCASE_KEYBOARDS.length;
+      updateCarouselPositions();
+    }
+  }, 3600);
+}
+
+function enterConfigurator() {
+  if (landingScreen) landingScreen.classList.add('hidden');
+  if (appShell) appShell.classList.remove('hidden');
+  renderAll();
+}
+
+function showLanding() {
+  if (appShell) appShell.classList.add('hidden');
+  if (landingScreen) landingScreen.classList.remove('hidden');
+  scanLandingUsbDevices();
+}
+
+async function scanLandingUsbDevices() {
+  const bridgeUp = await hid.probeBridge();
+  if (landingBridgePill && landingBridgeText) {
+    landingBridgePill.classList.toggle('online', bridgeUp);
+    landingBridgeText.textContent = bridgeUp
+      ? 'Bridge Online (Firefox Ready)'
+      : hid.isWebHidSupported
+      ? 'WebHID Ready'
+      : 'Start OpenKeyboard.exe';
+  }
+
+  if (!bridgeUp || !landingDetectedWrap || !landingDetectedList) return;
+  try {
+    const raw = await hid.listBridgeDevices(0);
+    const keyboards = groupSupportedKeyboards(raw);
+    if (keyboards.length === 0) {
+      landingDetectedWrap.classList.add('hidden');
+      return;
+    }
+
+    landingDetectedList.innerHTML = '';
+    keyboards.forEach((dev) => {
+      const btn = document.createElement('button');
+      const isVer = dev.status === 'verified';
+      btn.className = 'detected-usb-card';
+      btn.innerHTML = `
+        <span>${dev.displayName || dev.productName}</span>
+        <span class="${isVer ? 'badge-verified' : 'badge-untested'}">${isVer ? 'VERIFIED' : 'UNTESTED'}</span>
+        <span class="badge-rec">${(dev.driver || 'HID').toUpperCase()}</span>
+      `;
+      btn.addEventListener('click', async () => {
+        const res = hid.connectBridgeDevice(dev);
+        if (res.detectedModelId) store.setModel(res.detectedModelId);
+        enterConfigurator();
+        showToast(`Connected to ${res.productName}!`, isVer ? 'success' : 'info');
+        if (res.driver === 'steelseries') await syncFromKeyboard(true);
+        else if (res.driver === 'via') {
+          store.setTab('keymap');
+          await hid.probeViaKeyboard().catch(() => {});
+        }
+      });
+      landingDetectedList.appendChild(btn);
+    });
+    landingDetectedWrap.classList.remove('hidden');
+  } catch {
+    landingDetectedWrap.classList.add('hidden');
+  }
+}
+
+if (btnLandingOpenApp) btnLandingOpenApp.addEventListener('click', enterConfigurator);
+if (btnHeroDemo) btnHeroDemo.addEventListener('click', enterConfigurator);
+if (btnBackHome) btnBackHome.addEventListener('click', showLanding);
+if (btnHeroConnect) {
+  btnHeroConnect.addEventListener('click', async () => {
+    const bridgeUp = await hid.probeBridge();
+    if (bridgeUp) {
+      openBridgePicker();
+    } else {
+      try {
+        const res = await hid.connectWebHid();
+        if (!res) return;
+        if (res.detectedModelId) store.setModel(res.detectedModelId);
+        enterConfigurator();
+        showToast(`Connected to ${res.productName} via WebHID!`, 'success');
+      } catch (err) {
+        showToast(err.message || 'Start OpenKeyboard.exe to connect via Local HID Bridge.', 'warn');
+      }
+    }
+  });
+}
+
 // Initial boot
-hid.log('info', 'Apexility initialized. Probing Local HID Bridge (Firefox-compatible)...');
-hid.probeBridge();
+hid.log('info', 'OpenKeyboard initialized. Probing Local HID Bridge (Firefox-compatible)...');
+renderCarousel();
+startCarouselLoop();
+scanLandingUsbDevices();
 renderAll();

@@ -11,7 +11,7 @@
  * verify hardware support and send a one-click GitHub notification.
  */
 
-export const GITHUB_REPO = 'bobcodeemail/apexility';
+export const GITHUB_REPO = 'bobcodeemail/OpenKeyboard';
 
 export const VENDOR_NAMES = {
   0x1038: 'SteelSeries',

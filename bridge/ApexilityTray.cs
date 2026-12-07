@@ -921,9 +921,9 @@ namespace Apexility
 
         private const string StartupRegKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string AppName = "OpenKeyboard";
-        public const string CurrentVersion = "0.5.0";
-        private const string LatestReleaseApi = "https://api.github.com/repos/bobcodeemail/apexility/releases/latest";
-        private const string ReleasesPageUrl = "https://github.com/bobcodeemail/apexility/releases/latest";
+        public const string CurrentVersion = "0.6.0";
+        private const string LatestReleaseApi = "https://api.github.com/repos/bobcodeemail/OpenKeyboard/releases/latest";
+        private const string ReleasesPageUrl = "https://github.com/bobcodeemail/OpenKeyboard/releases/latest";
         private const int WM_ACTIVATE = 0x0006;
         private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
         private const int DWMWCP_ROUND = 2;
