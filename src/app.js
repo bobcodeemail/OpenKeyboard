@@ -28,7 +28,7 @@ const btnCheckUpdates = document.getElementById('btnCheckUpdates');
 const btnVerifyDevice = document.getElementById('btnVerifyDevice');
 const btnSaveKeyboard = document.getElementById('btnSaveKeyboard');
 
-const APP_VERSION = '0.9.0';
+const APP_VERSION = '0.9.1';
 const VERSION_MANIFEST_URL = 'https://raw.githubusercontent.com/bobcodeemail/OpenKeyboard/main/version.json';
 const GITHUB_RELEASES_API = 'https://api.github.com/repos/bobcodeemail/OpenKeyboard/releases/latest';
 const landingScreen = document.getElementById('landingScreen');

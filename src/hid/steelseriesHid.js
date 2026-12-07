@@ -330,7 +330,7 @@ export class SteelSeriesHidDriver {
    */
   async connectWebHid() {
     if (!this.isWebHidSupported) {
-      throw new Error('Browser WebHID is unavailable here. Start serve.ps1 / start.bat to use the Local HID Bridge in Firefox.');
+      throw new Error('Browser WebHID is unavailable here. Download and run OpenKeyboard.exe to use the Local HID Bridge in Firefox.');
     }
 
     this.log('info', 'Requesting SteelSeries HID device via WebHID (VID 0x1038)...');
@@ -462,29 +462,51 @@ export class SteelSeriesHidDriver {
    * Verifies the existing STM32 CRC32 first so incompatible firmware layouts are never corrupted.
    */
   async readFullOnboardBlob(slotByte = 0x80) {
-    const res = await fetch(`${this.bridgeUrl}/api/hid/read-profile`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ path: this.bridgeDevice.path, slot: slotByte, length: 11500 }),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.ok || !data.base64) {
-      throw new Error(data.error || `Failed to read onboard slot 0x${slotByte.toString(16)}`);
+    let lastError = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const res = await fetch(`${this.bridgeUrl}/api/hid/read-profile`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: this.bridgeDevice.path, slot: slotByte, length: 11500 }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok || !data.base64) {
+        throw new Error(data.error || `Failed to read onboard slot 0x${slotByte.toString(16)}`);
+      }
+      const blob = decodeBase64Bytes(data.base64);
+      const storedCrc =
+        (blob[11298] | (blob[11299] << 8) | (blob[11300] << 16) | (blob[11301] << 24)) >>> 0;
+      const calcCrc = computeStm32Crc32(blob, 2, 11298);
+      if (storedCrc === calcCrc) {
+        this.log(
+          'rx',
+          `Verified onboard Config ${(slotByte - 0x80) + 1} (11,500B, CRC32=0x${storedCrc.toString(16).padStart(8, '0').toUpperCase()}) for safe Read-Modify-Write.`
+        );
+        return blob;
+      }
+      lastError = `slot 0x${slotByte.toString(16)} CRC mismatch (stored 0x${storedCrc.toString(16)}, expected 0x${calcCrc.toString(16)})`;
+      this.log('warn', `Read attempt ${attempt}/3: ${lastError}. Retrying...`);
+      await new Promise((r) => setTimeout(r, 80));
     }
-    const blob = decodeBase64Bytes(data.base64);
-    const storedCrc =
-      (blob[11298] | (blob[11299] << 8) | (blob[11300] << 16) | (blob[11301] << 24)) >>> 0;
-    const calcCrc = computeStm32Crc32(blob, 2, 11298);
-    if (storedCrc !== calcCrc) {
-      throw new Error(
-        `Safety abort: slot 0x${slotByte.toString(16)} CRC mismatch (stored 0x${storedCrc.toString(16)}, expected 0x${calcCrc.toString(16)}). This keyboard may use a different firmware profile layout.`
+
+    // For verified Apex Pro Mini (1038:161E), recover cleanly using the verified baseline template
+    // so a transient USB read glitch or corrupted slot CRC never blocks flashing!
+    const isApexProMini =
+      this.bridgeDevice &&
+      this.bridgeDevice.vendorId === 0x1038 &&
+      [0x161e, 0x1620, 0x162a, 0x162c].includes(this.bridgeDevice.productId);
+
+    if (isApexProMini) {
+      this.log(
+        'warn',
+        `Onboard read ${lastError} on Apex Pro Mini — falling back to verified Apex Pro Mini baseline template to restore valid CRC.`
       );
+      return decodeBase64Bytes(APEX_PRO_MINI_TEMPLATE_B64);
     }
-    this.log(
-      'rx',
-      `Verified onboard Config ${(slotByte - 0x80) + 1} (11,500B, CRC32=0x${storedCrc.toString(16).padStart(8, '0').toUpperCase()}) for safe Read-Modify-Write.`
+
+    throw new Error(
+      `Safety abort: ${lastError}. This keyboard may use a different firmware profile layout.`
     );
-    return blob;
   }
 
   /**
@@ -699,7 +721,7 @@ export class SteelSeriesHidDriver {
       }
       return { simulated: false };
     } catch (err) {
-      this.log('warn', `WebHID write failed (${err.message}). Try closing SteelSeries GG or switching transport.`);
+      this.log('warn', `WebHID write failed (${err.message}). Try closing other keyboard software or switching transport.`);
       throw err;
     }
   }

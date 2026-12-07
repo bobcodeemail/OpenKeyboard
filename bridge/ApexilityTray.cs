@@ -375,10 +375,11 @@ namespace OpenKeyboard
 
         public static byte[] ReadFullProfile(string devicePath, byte slot, int totalLength)
         {
+            StopRgbAnimation();
             using (var handle = CreateFile(devicePath, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero))
             {
                 if (handle.IsInvalid)
-                    throw new Exception("Could not open HID interface (Win32 error " + Marshal.GetLastWin32Error() + "). Close SteelSeries GG if running.");
+                    throw new Exception("Could not open HID interface (Win32 error " + Marshal.GetLastWin32Error() + "). Close any other keyboard software if running.");
 
                 byte[] full = new byte[totalLength];
                 byte[] req = new byte[513];
@@ -402,7 +403,7 @@ namespace OpenKeyboard
 
                     if (!HidD_SetFeature(handle, req, (uint)req.Length))
                         throw new Exception("ReadFullProfile SetFeature failed @" + reqOff + " (Win32 error " + Marshal.GetLastWin32Error() + ").");
-                    Thread.Sleep(12);
+                    Thread.Sleep(20);
                     Array.Clear(resp, 0, resp.Length);
                     resp[0] = 0x00;
                     if (!HidD_GetFeature(handle, resp, (uint)resp.Length))
@@ -455,7 +456,7 @@ namespace OpenKeyboard
             using (var handle = CreateFile(devicePath, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, IntPtr.Zero))
             {
                 if (handle.IsInvalid)
-                    throw new Exception("Could not open HID interface (Win32 error " + Marshal.GetLastWin32Error() + "). Close SteelSeries GG if running.");
+                    throw new Exception("Could not open HID interface (Win32 error " + Marshal.GetLastWin32Error() + "). Close any other keyboard software if running.");
 
                 var log = new StringBuilder();
                 for (int p = 0; p < payloads.Length; p++)
@@ -519,7 +520,7 @@ namespace OpenKeyboard
             using (var handle = CreateFile(devicePath, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, flags, IntPtr.Zero))
             {
                 if (handle.IsInvalid)
-                    throw new Exception("Could not open HID interface (Win32 error " + Marshal.GetLastWin32Error() + "). Close SteelSeries GG if running.");
+                    throw new Exception("Could not open HID interface (Win32 error " + Marshal.GetLastWin32Error() + "). Close any other keyboard software if running.");
 
                 int bufLen = Math.Max(targetLength, payload.Length + 1);
                 byte[] report = new byte[bufLen];
@@ -924,7 +925,7 @@ namespace OpenKeyboard
 
         private const string StartupRegKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string AppName = "OpenKeyboard";
-        public const string CurrentVersion = "0.9.0";
+        public const string CurrentVersion = "0.9.1";
         private const string VersionManifestUrl = "https://raw.githubusercontent.com/bobcodeemail/OpenKeyboard/main/version.json";
         private const string LatestReleaseApi = "https://api.github.com/repos/bobcodeemail/OpenKeyboard/releases/latest";
         private const string ReleasesPageUrl = "https://github.com/bobcodeemail/OpenKeyboard/releases/latest";
