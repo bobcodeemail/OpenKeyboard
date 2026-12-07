@@ -530,6 +530,10 @@ function renderRgbTab(cfg, scopeLabel) {
         <span class="mono" style="font-size:11.5px; color:var(--text-primary);">${rgb.speed}%</span>
       </div>
       <input id="rgbSpeedSlider" type="range" min="10" max="100" step="5" value="${rgb.speed}" class="range-slider cyan" />
+
+      <div style="margin-top:8px; padding:9px 11px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid var(--border-subtle); font-size:11.5px; color:var(--text-secondary); line-height:1.5;">
+        <strong style="color:var(--text-primary);">Note:</strong> Animated lighting effects (Rainbow Wave, Breathing, Orange Pulse) only run while the <strong>OpenKeyboard Bridge</strong> app is downloaded and running in the tray. Static per-key colors work directly in the browser.
+      </div>
     </div>
   `;
 

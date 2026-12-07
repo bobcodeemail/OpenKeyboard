@@ -1,22 +1,27 @@
-# OpenKeyboard — Universal Web Configurator for Keyboards
+# OpenKeyboard
 
-A lightweight, Wootility-style universal web configurator + native Windows System Tray HID Bridge (`OpenKeyboard.exe`) — works in **Firefox, Chrome, Edge, Opera, and any modern browser** with **zero dependencies**.
+A web configurator for Hall-effect and VIA/QMK keyboards, built so you don't have to install heavy vendor software just to change actuation, Rapid Trigger, or keymaps.
 
-## Quick Start (Windows — Single File!)
+Try it at **[openkeyboard.app](https://openkeyboard.app)**.
 
-1. Download **`OpenKeyboard.exe`** from [Releases](https://github.com/bobcodeemail/OpenKeyboard/releases/latest) — no zip, no installer, no dependencies!
-2. If using a SteelSeries keyboard, exit **SteelSeries GG** from the system tray so it doesn't overwrite RGB or lock the USB interface.
-3. Double-click **`OpenKeyboard.exe`** — it runs silently in the **Windows System Tray**, serves the embedded web UI on `http://localhost:8080`, and opens your browser automatically.
-4. Click **Connect USB** and select your keyboard.
+## How it works
 
-## Supported Ecosystems & Verification Status
+- **Chrome / Edge / Brave:** Connects directly in the browser over WebHID — nothing to install.
+- **Firefox (or background helper):** Download **`OpenKeyboard.exe`** from [Releases](https://github.com/bobcodeemail/OpenKeyboard/releases/latest). It sits in the Windows system tray and bridges local USB HID access to your browser.
 
-| Ecosystem / Keyboard | Driver | Status | Features |
+Close any existing vendor keyboard software before connecting so it doesn't hold the USB interface.
+
+## Supported keyboards
+
+| Keyboard / Protocol | Driver | Status | What works |
 |---|---|---|---|
-| **SteelSeries Apex Pro Mini Wired (`1038:161E`)** | `steelseries` | ✅ **VERIFIED** | Actuation (`0.1–4.0 mm`), Rapid Trigger, Rapid Tap (SOCD), Per-Key & 25 FPS Animated RGB, Config 1–5 Flash Read/Write |
-| **VIA / Vial / QMK Keyboards (`UsagePage 0xFF60 / 0x61`, 1,500+ boards)** | `via` | ⚠️ **UNTESTED** | Keymap & Layers (`0x05`), VIA Protocol Probe (`0x01`/`0x11`), QMK RGB Matrix |
-| **SteelSeries Apex Pro Mini Wireless / TKL 2023 / Gen 3** | `steelseries` | ⚠️ **UNTESTED** | Safe CRC32-verified Read-Modify-Write flash + Live RGB |
-| **Wooting 60HE / 60HE+ / 80HE / Two HE (`31E3:*`)** | `wooting` | ⚠️ **UNTESTED** | Detection & community verification ready |
+| SteelSeries Apex Pro Mini Wired (`1038:161E`) | `steelseries` | Verified | Actuation (`0.1–4.0 mm`), Rapid Trigger, Rapid Tap (SOCD), onboard Config 1–5 read/write, static per-key lighting |
+| VIA / Vial / QMK (`UsagePage 0xFF60 / 0x61`) | `via` | Untested | Keymaps & layers, protocol probe |
+| SteelSeries Apex Pro Mini Wireless / TKL / Gen 3 | `steelseries` | Untested | Read-modify-write onboard flash |
+| Wooting 60HE / 80HE / Two HE (`31E3:*`) | `wooting` | Untested | Detection & testing |
 
-## Help Verify Your Keyboard!
-Every **UNTESTED** keyboard shows an amber **`UNTESTED`** badge in the device picker and a **`⚠ Untested · Verify / Report`** button in the top bar. Click it after testing to send a one-click pre-filled GitHub verification report with your VID/PID and test results!
+*Note: Animated RGB effects require the OpenKeyboard Bridge desktop helper to stay running in the background.*
+
+## Testing an untested board
+
+Untested boards are tagged **UNTESTED** in the device picker. If you try one out, use the **Verify / Report** button in the top bar — it opens a pre-filled GitHub issue with your VID/PID and what worked so we can mark it verified.

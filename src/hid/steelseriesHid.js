@@ -606,7 +606,7 @@ export class SteelSeriesHidDriver {
     blob[11301] = (crc >>> 24) & 0xff;
     this.log('info', `Built 11,500B profile (STM32 CRC32=0x${crc.toString(16).padStart(8, '0').toUpperCase()})`);
 
-    // 1. Begin Onboard Profile Write [OUT 65B]: 02 01 <slotByte> (STM32 flash sector erase takes ~70ms!)
+    // 1. Begin Onboard Profile Write [OUT 65B]: 02 01 <slotByte> (STM32 flash sector erase takes ~70-120ms!)
     const beginBuf = new Uint8Array(64);
     beginBuf[0] = 0x02;
     beginBuf[1] = 0x01;
@@ -617,7 +617,7 @@ export class SteelSeriesHidDriver {
       forceFeature: false,
       targetLength: 65,
       readReply: true,
-      delayAfterMs: 30,
+      delayAfterMs: 90,
     });
 
     // 2. Write 23 x 500-byte chunks [FEAT 513B]: 03 01 <slotByte> F4 01 offLo offHi <500B>
@@ -760,11 +760,40 @@ export class SteelSeriesHidDriver {
         sendBuf.set(bytes.subarray(0, expectedPayloadLen));
       }
 
+      // Attach one-shot inputreport waiter BEFORE sending when firmware ACK is expected (e.g. flash erase/commit)
+      let replyPromise = null;
+      if (options.readReply) {
+        replyPromise = new Promise((resolve) => {
+          let settled = false;
+          const onReport = (ev) => {
+            if (settled) return;
+            settled = true;
+            this.device?.removeEventListener('inputreport', onReport);
+            resolve(new Uint8Array(ev.data.buffer));
+          };
+          this.device.addEventListener('inputreport', onReport);
+          setTimeout(() => {
+            if (settled) return;
+            settled = true;
+            this.device?.removeEventListener('inputreport', onReport);
+            resolve(null);
+          }, 350);
+        });
+      }
+
       if (useFeature) {
         await this.device.sendFeatureReport(this.reportId, sendBuf);
       } else {
         await this.device.sendReport(this.reportId, sendBuf);
       }
+
+      if (replyPromise) {
+        const reply = await replyPromise;
+        if (!reply && !options.silent) {
+          this.log('warn', `${label} -> (no inputreport ACK within 350ms)`);
+        }
+      }
+
       return { simulated: false };
     } catch (err) {
       this.log('warn', `WebHID write failed (${err.message}). Try closing other keyboard software or using OpenKeyboard Bridge.`);
