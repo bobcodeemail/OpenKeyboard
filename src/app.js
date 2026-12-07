@@ -28,7 +28,7 @@ const btnCheckUpdates = document.getElementById('btnCheckUpdates');
 const btnVerifyDevice = document.getElementById('btnVerifyDevice');
 const btnSaveKeyboard = document.getElementById('btnSaveKeyboard');
 
-const APP_VERSION = '0.9.2';
+const APP_VERSION = '0.9.3';
 const VERSION_MANIFEST_URL = 'https://raw.githubusercontent.com/bobcodeemail/OpenKeyboard/main/version.json';
 const GITHUB_RELEASES_API = 'https://api.github.com/repos/bobcodeemail/OpenKeyboard/releases/latest';
 const landingScreen = document.getElementById('landingScreen');
@@ -1135,6 +1135,7 @@ btnConnectHid.addEventListener('click', async () => {
 
 // Save to Keyboard
 btnSaveKeyboard.addEventListener('click', async () => {
+  btnSaveKeyboard.blur();
   try {
     await stopRgbStream();
     const liveMap = keyboardView.getLiveRgbMap();
@@ -1181,6 +1182,11 @@ liveKeyTestToggle.addEventListener('change', () => {
 });
 
 window.addEventListener('keydown', (ev) => {
+  // Prevent Spacebar from accidentally re-clicking a focused button (like Save to Keyboard) while testing keys
+  if (ev.code === 'Space' && document.activeElement?.tagName === 'BUTTON') {
+    ev.preventDefault();
+    document.activeElement.blur();
+  }
   if (!store.state.liveKeyTest) return;
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
   keyboardView.setKeyPressed(ev.code, true);
