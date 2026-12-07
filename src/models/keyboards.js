@@ -172,6 +172,34 @@ export const KEYBOARD_MODELS = {
     ],
   },
 
+  attack_shark_x68he: {
+    id: 'attack_shark_x68he',
+    brand: 'Attack Shark',
+    name: 'Attack Shark X68 HE',
+    subtitle: 'Hall-Effect Magnetic · 65% (68 Keys) · Rapid Trigger',
+    hasOled: false,
+    layoutClass: 'layout-mini',
+    pids: [0x502d, 0x5026],
+    rows: [
+      [k('Escape', 'Esc', 0x29), ...ROW_NUM.slice(1), k('Delete', 'Del', 0x4c)],
+      [...ROW_QWERTY, k('PageUp', 'PgU', 0x4b)],
+      [...ROW_HOME, k('PageDown', 'PgD', 0x4e)],
+      [
+        k('ShiftLeft', 'LShift', 0xe1, 2.25), k('KeyZ', 'Z', 0x1d), k('KeyX', 'X', 0x1b),
+        k('KeyC', 'C', 0x06), k('KeyV', 'V', 0x19), k('KeyB', 'B', 0x05),
+        k('KeyN', 'N', 0x11), k('KeyM', 'M', 0x10), k('Comma', ',', 0x36),
+        k('Period', '.', 0x37), k('Slash', '/', 0x38), k('ShiftRight', 'RShift', 0xe5, 1.75),
+        k('ArrowUp', '▲', 0x52), k('End', 'End', 0x4d),
+      ],
+      [
+        k('ControlLeft', 'LCtrl', 0xe0, 1.25), k('MetaLeft', 'Win', 0xe3, 1.25),
+        k('AltLeft', 'LAlt', 0xe2, 1.25), k('Space', 'Space', 0x2c, 6.25),
+        k('AltRight', 'RAlt', 0xe6, 1), k('FnKey', 'Fn', 0xf0, 1), k('ControlRight', 'RCtrl', 0xe4, 1),
+        k('ArrowLeft', '◄', 0x50), k('ArrowDown', '▼', 0x51), k('ArrowRight', '►', 0x4f),
+      ],
+    ],
+  },
+
   custom_qmk: {
     id: 'custom_qmk',
     brand: 'VIA / QMK',

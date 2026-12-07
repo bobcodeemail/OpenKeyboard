@@ -19,7 +19,7 @@ export const VENDOR_NAMES = {
   0x31e3: 'Wooting',
   0x03eb: 'Wooting / Atmel',
   0x19f5: 'NuPhy',
-  0x3151: 'Akko / MonsGeek',
+  0x3151: 'Attack Shark / ROYUAN',
   0x320f: 'Glorious',
   0xfeed: 'QMK / Custom',
   0x4b42: 'KBDFans',
@@ -111,6 +111,43 @@ export const DEVICE_CATALOG = {
     status: 'untested',
     capabilities: { actuation: true, rapidTrigger: true, socd: true, rgb: true, keymap: true, onboardProfiles: true },
   },
+
+  // ---- Attack Shark / ROYUAN Family (VID 0x3151, UsagePage 0xFFFF) ----
+  '3151:502D': {
+    name: 'Attack Shark X68 HE / R82 HE',
+    driver: 'royuan',
+    modelId: 'attack_shark_x68he',
+    status: 'untested',
+    capabilities: { actuation: true, rapidTrigger: true, socd: true, rgb: true, keymap: false, onboardProfiles: true },
+  },
+  '3151:5026': {
+    name: 'Attack Shark X68 Pro HE',
+    driver: 'royuan',
+    modelId: 'attack_shark_x68he',
+    status: 'untested',
+    capabilities: { actuation: true, rapidTrigger: true, socd: true, rgb: true, keymap: false, onboardProfiles: true },
+  },
+  '3151:5002': {
+    name: 'Attack Shark X85 Pro (Wired)',
+    driver: 'royuan',
+    modelId: 'keychron_q1_he',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: true },
+  },
+  '3151:5006': {
+    name: 'Attack Shark X85 Pro (2.4G)',
+    driver: 'royuan',
+    modelId: 'keychron_q1_he',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: true },
+  },
+  '3151:4015': {
+    name: 'Attack Shark K86',
+    driver: 'royuan',
+    modelId: 'keychron_q1_he',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: true },
+  },
 };
 
 export function toHex4(n) {
@@ -129,9 +166,13 @@ export function classifyHidInterface(dev) {
 
   const isViaRawHid = dev.usagePage === 0xff60 && dev.usage === 0x61;
   const isSteelSeriesControl = dev.vendorId === 0x1038 && dev.usagePage === 0xffc0;
+  const isRoyuanControl =
+    dev.vendorId === 0x3151 &&
+    dev.usagePage === 0xffff &&
+    (dev.usage === 0x02 || dev.usage === 0x01 || dev.featureReportLength >= 64);
   const isWootingControl =
     (dev.vendorId === 0x31e3 || dev.vendorId === 0x03eb) &&
-    (dev.usagePage === 0xff55 || dev.usagePage === 0xff00);
+    (dev.usagePage === 0xff55 || dev.usagePage === 0xff54 || dev.usagePage === 0xff00);
   const isStdKeyboard = dev.usagePage === 0x0001 && dev.usage === 0x0006;
 
   let driver = catalog ? catalog.driver : null;
@@ -153,6 +194,9 @@ export function classifyHidInterface(dev) {
     };
   } else if (!driver && isSteelSeriesControl) {
     driver = 'steelseries';
+  } else if (!driver && isRoyuanControl) {
+    driver = 'royuan';
+    capabilities = { actuation: true, rapidTrigger: true, socd: true, rgb: true, keymap: false, onboardProfiles: true };
   } else if (!driver && isWootingControl) {
     driver = 'wooting';
     capabilities = { actuation: true, rapidTrigger: true, socd: true, rgb: true, keymap: true, onboardProfiles: true };
@@ -162,6 +206,7 @@ export function classifyHidInterface(dev) {
   let score = 0;
   if (isSteelSeriesControl) score += 120;
   if (isViaRawHid) score += 115;
+  if (isRoyuanControl) score += 112;
   if (isWootingControl) score += 110;
   if (dev.usagePage >= 0xff00) score += 40;
   if (dev.outputReportLength >= 32) score += 30;
@@ -207,7 +252,7 @@ export function groupSupportedKeyboards(rawDevices) {
   for (const group of byVidPid.values()) {
     const hasDriver = group.some((d) => Boolean(d.driver));
     const hasStdKb = group.some((d) => d.isStdKeyboard);
-    const hasKnownName = group.some((d) => /apex|wooting|keychron|nuphy|akko|monsgeek|qmk|via|vial|keyboard/i.test(d.productName || ''));
+    const hasKnownName = group.some((d) => /apex|wooting|keychron|nuphy|akko|monsgeek|attack\s*shark|x68|x65|x85|k85|k86|r82|r85|qmk|via|vial|keyboard/i.test(d.productName || ''));
 
     // Exclude headsets/mice (e.g. SteelSeries Arctis 7 has no keyboard collection and isn't in catalog)
     if (!hasDriver && !(hasStdKb && hasKnownName)) continue;

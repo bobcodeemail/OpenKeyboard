@@ -984,6 +984,8 @@ async function openBridgePicker() {
         } else if (res.driver === 'via') {
           store.setTab('keymap');
           await hid.probeViaKeyboard().catch(() => {});
+        } else if (res.driver === 'royuan') {
+          await hid.probeRoyuanKeyboard().catch(() => {});
         }
       });
       bridgeDeviceList.appendChild(btn);
@@ -1236,6 +1238,7 @@ const SHOWCASE_KEYBOARDS = [
 function inferModelForDevice(dev, detectedModelId) {
   if (detectedModelId && KEYBOARD_MODELS[detectedModelId]) return detectedModelId;
   const label = `${dev?.displayName || ''} ${dev?.productName || ''}`.toLowerCase();
+  if (label.includes('attack') || label.includes('x68') || label.includes('x65') || label.includes('r82') || dev?.driver === 'royuan') return 'attack_shark_x68he';
   if (label.includes('wooting')) return 'wooting_60he';
   if (label.includes('keychron') || label.includes('q1') || label.includes('75')) return 'keychron_q1_he';
   if (label.includes('tkl')) return 'apex_pro_tkl';

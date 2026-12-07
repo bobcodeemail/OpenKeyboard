@@ -21,6 +21,13 @@ import {
   buildViaRgbBrightness,
   buildViaRgbColor,
 } from '../drivers/viaDriver.js';
+import {
+  ROYUAN_VID,
+  ROYUAN_USAGE_PAGE,
+  buildRoyuanIdentifyPacket,
+  buildRoyuanFlashPackets,
+  buildRoyuanLedPacket,
+} from '../drivers/attackSharkDriver.js';
 
 const REPORT_LENGTH = 64;
 
@@ -258,6 +265,8 @@ export class SteelSeriesHidDriver {
     // Pick best report type from HIDP_CAPS
     if (this.activeDriver === 'via') {
       this.useFeatureReport = false; // VIA/QMK Raw HID uses 32B Output Reports
+    } else if (this.activeDriver === 'royuan') {
+      this.useFeatureReport = true; // Attack Shark / ROYUAN uses 64B Feature Reports on 0xFFFF
     } else if (dev.featureReportLength >= 512) {
       this.useFeatureReport = true;
     } else if (dev.outputReportLength === 65 || dev.outputReportLength === 64 || dev.outputReportLength === 33) {
@@ -325,6 +334,27 @@ export class SteelSeriesHidDriver {
     });
   }
 
+  async probeRoyuanKeyboard() {
+    if (!this.isConnected || this.activeDriver !== 'royuan') return null;
+    const pkt = buildRoyuanIdentifyPacket();
+    await this.sendRawPacket(pkt, 'Attack Shark / ROYUAN Identify (0x8F)', {
+      forceFeature: true,
+      targetLength: 65,
+    });
+    if (this.transport === 'webhid' && this.device) {
+      try {
+        await new Promise((r) => setTimeout(r, 30));
+        const view = await this.device.receiveFeatureReport(this.reportId);
+        const bytes = new Uint8Array(view.buffer);
+        const devId = (bytes[1] | (bytes[2] << 8) | (bytes[3] << 16) | (bytes[4] << 24)) >>> 0;
+        this.log('rx', `ROYUAN Identify reply: deviceId=${devId} [${toHex(bytes, 16)}]`);
+      } catch {
+        // ignore if device doesn't reply immediately
+      }
+    }
+    return true;
+  }
+
   /**
    * Connect via native Chromium WebHID API (Chrome, Edge, Brave, Opera).
    * Uses explicit vendor UsagePage filters so the browser picker ONLY shows
@@ -338,10 +368,11 @@ export class SteelSeriesHidDriver {
     this.log('info', 'Requesting USB keyboard control interface via WebHID...');
     const devices = await navigator.hid.requestDevice({
       filters: [
-        { vendorId: STEELSERIES_VID, usagePage: 0xffc0 }, // SteelSeries Apex Pro control interface
-        { usagePage: 0xff60, usage: 0x61 },               // VIA / Vial / QMK / Keychron Raw HID
-        { vendorId: 0x31e3, usagePage: 0xff54 },          // Wooting Hall-effect
-        { vendorId: 0x03eb, usagePage: 0xff54 },          // Wooting legacy
+        { vendorId: STEELSERIES_VID, usagePage: 0xffc0 },     // SteelSeries Apex Pro control interface
+        { vendorId: ROYUAN_VID, usagePage: ROYUAN_USAGE_PAGE }, // Attack Shark / ROYUAN (0x3151, 0xFFFF)
+        { usagePage: 0xff60, usage: 0x61 },                   // VIA / Vial / QMK / Keychron Raw HID
+        { vendorId: 0x31e3, usagePage: 0xff54 },              // Wooting Hall-effect
+        { vendorId: 0x03eb, usagePage: 0xff54 },              // Wooting legacy
       ],
     });
 
@@ -350,9 +381,10 @@ export class SteelSeriesHidDriver {
       return null;
     }
 
-    // Prefer exact SteelSeries 0xFFC0, then VIA 0xFF60, then any vendor >= 0xFF00
+    // Prefer exact SteelSeries 0xFFC0, then ROYUAN 0xFFFF, then VIA 0xFF60, then any vendor >= 0xFF00
     const preferred =
       devices.find((d) => d.collections.some((c) => c.usagePage === 0xffc0)) ||
+      devices.find((d) => d.vendorId === ROYUAN_VID && d.collections.some((c) => c.usagePage === ROYUAN_USAGE_PAGE)) ||
       devices.find((d) => d.collections.some((c) => c.usagePage === 0xff60)) ||
       devices.find((d) => d.collections.some((c) => c.usagePage >= 0xff00)) ||
       devices[0];
@@ -367,11 +399,13 @@ export class SteelSeriesHidDriver {
 
     const hasVia = preferred.collections.some((c) => c.usagePage === 0xff60);
     const hasSs = preferred.vendorId === STEELSERIES_VID || preferred.collections.some((c) => c.usagePage === 0xffc0);
+    const hasRoyuan = preferred.vendorId === ROYUAN_VID && preferred.collections.some((c) => c.usagePage === ROYUAN_USAGE_PAGE);
     const hasWooting = preferred.vendorId === 0x31e3 || preferred.vendorId === 0x03eb;
-    this.activeDriver = hasSs ? 'steelseries' : hasVia ? 'via' : hasWooting ? 'wooting' : 'steelseries';
+    this.activeDriver = hasSs ? 'steelseries' : hasRoyuan ? 'royuan' : hasVia ? 'via' : hasWooting ? 'wooting' : 'steelseries';
 
     const vendorCol =
       preferred.collections.find((c) => c.usagePage === 0xffc0) ||
+      preferred.collections.find((c) => c.usagePage === ROYUAN_USAGE_PAGE) ||
       preferred.collections.find((c) => c.usagePage === 0xff60) ||
       preferred.collections.find((c) => c.usagePage >= 0xff00);
 
@@ -859,6 +893,14 @@ export class SteelSeriesHidDriver {
   }
 
   async sendRgbOnly(modelId, profile, liveColorMap = null, silent = false) {
+    if (this.activeDriver === 'royuan') {
+      const pkt = buildRoyuanLedPacket(profile);
+      return this.sendRawPacket(pkt.data, pkt.label, {
+        forceFeature: true,
+        targetLength: 65,
+        silent,
+      });
+    }
     const pkt = this.buildRgbFeaturePacket(modelId, profile, liveColorMap);
     return this.sendRawPacket(pkt.data, pkt.label, {
       forceFeature: pkt.forceFeature,
@@ -868,6 +910,31 @@ export class SteelSeriesHidDriver {
   }
 
   async flashProfile(modelId, profile, liveColorMap = null) {
+    const modeLabel =
+      this.transport === 'bridge'
+        ? 'Local HID Bridge'
+        : this.transport === 'webhid'
+        ? 'Browser WebHID'
+        : 'Demo Simulation';
+
+    // Attack Shark / ROYUAN (VID 0x3151, UsagePage 0xFFFF) 64B Feature Report flash path
+    if (this.isConnected && this.activeDriver === 'royuan') {
+      const packets = buildRoyuanFlashPackets(getOmniKeys(modelId), profile);
+      this.log('info', `Flashing Attack Shark / ROYUAN profile "${profile.name}" (${packets.length} Feature frames via ${modeLabel})...`);
+      for (const pkt of packets) {
+        await this.sendRawPacket(pkt.data, pkt.label, {
+          forceFeature: true,
+          targetLength: 65,
+          silent: pkt.silent,
+        });
+        if (pkt.delayAfterMs) {
+          await new Promise((r) => setTimeout(r, pkt.delayAfterMs));
+        }
+      }
+      this.log('info', `Attack Shark profile "${profile.name}" flashed via ${modeLabel}.`);
+      return { packetCount: packets.length, simulated: false, modeLabel };
+    }
+
     const slotIndex = Math.max(0, Math.min(4, profile.slot || 0));
     const slotByte = (0x80 + slotIndex) & 0xff;
     let baseBlob = null;
@@ -877,12 +944,6 @@ export class SteelSeriesHidDriver {
     }
 
     const packets = this.buildActuationPackets(modelId, profile, liveColorMap, baseBlob);
-    const modeLabel =
-      this.transport === 'bridge'
-        ? 'Local HID Bridge'
-        : this.transport === 'webhid'
-        ? 'Browser WebHID'
-        : 'Demo Simulation';
 
     this.log('info', `Flashing "${profile.name}" (${packets.length} frames via ${modeLabel})...`);
 
