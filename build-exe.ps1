@@ -7,6 +7,7 @@ $Out = Join-Path $Root "OpenKeyboard.exe"
 # Embed all web UI & driver assets directly into OpenKeyboard.exe for a true single-file standalone executable!
 $Assets = @(
     @("index.html",                        "web.index.html"),
+    @("favicon.svg",                       "web.favicon.svg"),
     @("styles\main.css",                   "web.styles.main.css"),
     @("src\app.js",                        "web.src.app.js"),
     @("src\drivers\registry.js",           "web.src.drivers.registry.js"),
