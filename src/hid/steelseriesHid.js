@@ -326,16 +326,23 @@ export class SteelSeriesHidDriver {
   }
 
   /**
-   * Connect via native Chromium WebHID API
+   * Connect via native Chromium WebHID API (Chrome, Edge, Brave, Opera).
+   * Uses explicit vendor UsagePage filters so the browser picker ONLY shows
+   * the actual control interface (not keyboard/mouse/consumer interfaces).
    */
   async connectWebHid() {
     if (!this.isWebHidSupported) {
       throw new Error('Browser WebHID is unavailable here. Download and run OpenKeyboard.exe to use the Local HID Bridge in Firefox.');
     }
 
-    this.log('info', 'Requesting SteelSeries HID device via WebHID (VID 0x1038)...');
+    this.log('info', 'Requesting USB keyboard control interface via WebHID...');
     const devices = await navigator.hid.requestDevice({
-      filters: [{ vendorId: STEELSERIES_VID }],
+      filters: [
+        { vendorId: STEELSERIES_VID, usagePage: 0xffc0 }, // SteelSeries Apex Pro control interface
+        { usagePage: 0xff60, usage: 0x61 },               // VIA / Vial / QMK / Keychron Raw HID
+        { vendorId: 0x31e3, usagePage: 0xff54 },          // Wooting Hall-effect
+        { vendorId: 0x03eb, usagePage: 0xff54 },          // Wooting legacy
+      ],
     });
 
     if (!devices || devices.length === 0) {
@@ -343,8 +350,12 @@ export class SteelSeriesHidDriver {
       return null;
     }
 
+    // Prefer exact SteelSeries 0xFFC0, then VIA 0xFF60, then any vendor >= 0xFF00
     const preferred =
-      devices.find((d) => d.collections.some((c) => c.usagePage >= 0xff00)) || devices[0];
+      devices.find((d) => d.collections.some((c) => c.usagePage === 0xffc0)) ||
+      devices.find((d) => d.collections.some((c) => c.usagePage === 0xff60)) ||
+      devices.find((d) => d.collections.some((c) => c.usagePage >= 0xff00)) ||
+      devices[0];
 
     if (!preferred.opened) {
       await preferred.open();
@@ -354,9 +365,21 @@ export class SteelSeriesHidDriver {
     this.device = preferred;
     this.transport = 'webhid';
 
-    const vendorCol = preferred.collections.find((c) => c.usagePage >= 0xff00);
+    const hasVia = preferred.collections.some((c) => c.usagePage === 0xff60);
+    const hasSs = preferred.vendorId === STEELSERIES_VID || preferred.collections.some((c) => c.usagePage === 0xffc0);
+    const hasWooting = preferred.vendorId === 0x31e3 || preferred.vendorId === 0x03eb;
+    this.activeDriver = hasSs ? 'steelseries' : hasVia ? 'via' : hasWooting ? 'wooting' : 'steelseries';
+
+    const vendorCol =
+      preferred.collections.find((c) => c.usagePage === 0xffc0) ||
+      preferred.collections.find((c) => c.usagePage === 0xff60) ||
+      preferred.collections.find((c) => c.usagePage >= 0xff00);
+
     if (vendorCol) {
-      if (vendorCol.featureReports && vendorCol.featureReports.length > 0) {
+      if (this.activeDriver === 'via') {
+        this.reportId = (vendorCol.outputReports && vendorCol.outputReports[0]?.reportId) || 0x00;
+        this.useFeatureReport = false;
+      } else if (vendorCol.featureReports && vendorCol.featureReports.length > 0) {
         this.reportId = vendorCol.featureReports[0].reportId;
         this.useFeatureReport = true;
       } else if (vendorCol.outputReports && vendorCol.outputReports.length > 0) {
@@ -366,10 +389,21 @@ export class SteelSeriesHidDriver {
     }
 
     const pidHex = `0x${preferred.productId.toString(16).padStart(4, '0').toUpperCase()}`;
-    const known = KNOWN_PIDS[preferred.productId];
+    const vidHex = `0x${preferred.vendorId.toString(16).padStart(4, '0').toUpperCase()}`;
+    const known = preferred.vendorId === STEELSERIES_VID ? KNOWN_PIDS[preferred.productId] : null;
+    const status = preferred.vendorId === STEELSERIES_VID && preferred.productId === 0x161e ? 'verified' : 'untested';
+    this.activeDeviceMeta = {
+      displayName: known ? `SteelSeries ${known.name}` : (preferred.productName || 'USB Keyboard'),
+      productName: preferred.productName || 'USB Keyboard',
+      vidPid: `${vidHex}:${pidHex}`,
+      driver: this.activeDriver,
+      status,
+      usagePageHex: vendorCol ? `0x${vendorCol.usagePage.toString(16).toUpperCase()}` : '0x0000',
+    };
+
     this.log(
       'info',
-      `WebHID connected: ${preferred.productName || 'SteelSeries Device'} (PID ${pidHex}${known ? ` — ${known.name}` : ''})`
+      `WebHID connected: ${this.activeDeviceMeta.displayName} [${this.activeDriver.toUpperCase()} · ${status.toUpperCase()}] (${vidHex}:${pidHex}, UsagePage ${this.activeDeviceMeta.usagePageHex})`
     );
 
     preferred.addEventListener('inputreport', (event) => {
@@ -381,7 +415,9 @@ export class SteelSeriesHidDriver {
     return {
       device: preferred,
       detectedModelId: known ? known.modelId : null,
-      productName: preferred.productName || 'SteelSeries Apex Pro',
+      productName: this.activeDeviceMeta.displayName,
+      driver: this.activeDriver,
+      status,
     };
   }
 
@@ -714,14 +750,24 @@ export class SteelSeriesHidDriver {
     }
 
     try {
+      // Pad payload to exact HID report size (excluding reportId byte) for strict Chromium WebHID validation
+      const expectedPayloadLen = options.targetLength
+        ? Math.max(1, options.targetLength - 1)
+        : bytes.length;
+      let sendBuf = bytes;
+      if (bytes.length !== expectedPayloadLen) {
+        sendBuf = new Uint8Array(expectedPayloadLen);
+        sendBuf.set(bytes.subarray(0, expectedPayloadLen));
+      }
+
       if (useFeature) {
-        await this.device.sendFeatureReport(this.reportId, bytes);
+        await this.device.sendFeatureReport(this.reportId, sendBuf);
       } else {
-        await this.device.sendReport(this.reportId, bytes);
+        await this.device.sendReport(this.reportId, sendBuf);
       }
       return { simulated: false };
     } catch (err) {
-      this.log('warn', `WebHID write failed (${err.message}). Try closing other keyboard software or switching transport.`);
+      this.log('warn', `WebHID write failed (${err.message}). Try closing other keyboard software or using OpenKeyboard Bridge.`);
       throw err;
     }
   }

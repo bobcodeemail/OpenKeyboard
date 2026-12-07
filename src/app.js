@@ -1087,7 +1087,7 @@ if (btnCheckUpdates) {
   });
 }
 
-// Connect / Disconnect USB (Bridge-first so Firefox works seamlessly!)
+// Connect / Disconnect USB (WebHID-first on remote Chromium so user gesture never expires; Bridge-first on localhost/Firefox!)
 btnConnectHid.addEventListener('click', async () => {
   if (hid.isConnected) {
     await stopRgbStream();
@@ -1096,21 +1096,36 @@ btnConnectHid.addEventListener('click', async () => {
     return;
   }
 
-  // Re-probe local bridge first
+  const isLocalOrigin = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+
+  // On openkeyboard.app in Chrome/Brave/Edge, call WebHID IMMEDIATELY on click so the user gesture never expires!
+  if (!isLocalOrigin && hid.isWebHidSupported && !hid.bridgeAvailable) {
+    try {
+      const res = await hid.connectWebHid();
+      if (!res) return;
+      store.setModel(inferModelForDevice(res, res.detectedModelId), res.productName);
+      showToast(`Connected to ${res.productName} via WebHID!`, 'success');
+    } catch (err) {
+      showToast(err.message || 'WebHID connection cancelled or blocked. Close other keyboard software and retry.', 'warn');
+    }
+    return;
+  }
+
+  // On localhost or Firefox (no WebHID), probe Local HID Bridge
   const bridgeUp = await hid.probeBridge();
   if (bridgeUp) {
     openBridgePicker();
     return;
   }
 
-  // Fallback to native Chromium WebHID if bridge isn't running
+  // Fallback to WebHID if available
   try {
     const res = await hid.connectWebHid();
     if (!res) return;
     store.setModel(inferModelForDevice(res, res.detectedModelId), res.productName);
     showToast(`Connected to ${res.productName} via WebHID!`, 'success');
   } catch (err) {
-    showToast(err.message || 'Could not connect. Run OpenKeyboard.exe to enable the Firefox HID Bridge.', 'warn');
+    showToast(err.message || 'Could not connect. Download and run OpenKeyboard.exe to enable the Firefox HID Bridge.', 'warn');
   }
 });
 
@@ -1430,6 +1445,22 @@ if (btnDlOpenApp) btnDlOpenApp.addEventListener('click', enterDemoWithActiveCaro
 if (btnDlHeroOpenApp) btnDlHeroOpenApp.addEventListener('click', enterDemoWithActiveCarousel);
 if (btnHeroConnect) {
   btnHeroConnect.addEventListener('click', async () => {
+    const isLocalOrigin = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+
+    // On openkeyboard.app in Chrome/Brave/Edge, call WebHID IMMEDIATELY on click so user gesture never expires!
+    if (!isLocalOrigin && hid.isWebHidSupported && !hid.bridgeAvailable) {
+      try {
+        const res = await hid.connectWebHid();
+        if (!res) return;
+        store.setModel(inferModelForDevice(res, res.detectedModelId), res.productName);
+        enterConfigurator();
+        showToast(`Connected to ${res.productName} via WebHID!`, 'success');
+      } catch (err) {
+        showToast(err.message || 'WebHID connection cancelled or blocked. Close other keyboard software and retry.', 'warn');
+      }
+      return;
+    }
+
     const bridgeUp = await hid.probeBridge();
     if (bridgeUp) {
       openBridgePicker();
@@ -1441,7 +1472,7 @@ if (btnHeroConnect) {
         enterConfigurator();
         showToast(`Connected to ${res.productName} via WebHID!`, 'success');
       } catch (err) {
-        showToast(err.message || 'Start OpenKeyboard.exe to connect via Local HID Bridge.', 'warn');
+        showToast(err.message || 'Download and run OpenKeyboard.exe to connect via Local HID Bridge.', 'warn');
       }
     }
   });
