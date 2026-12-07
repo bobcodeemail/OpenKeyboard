@@ -116,9 +116,9 @@ html, body {
 
 .brand-name {
   font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 15px;
-  letter-spacing: 0.08em;
+  font-weight: 600;
+  font-size: 15.5px;
+  letter-spacing: -0.02em;
   color: var(--text-primary);
 }
 
@@ -2191,12 +2191,87 @@ html, body {
   }
 
   .topbar-left, .topbar-right {
+    width: 100%;
     flex-wrap: wrap;
     gap: 8px;
   }
 
+  .profile-bar {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .profile-pill {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
   .divider-v {
     display: none;
+  }
+
+  .app-shell {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .workspace {
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  .nav-rail {
+    width: 100%;
+    flex-direction: row;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-right: none;
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 8px 10px;
+    gap: 6px;
+    justify-content: flex-start;
+  }
+
+  .nav-item {
+    width: auto;
+    min-width: 68px;
+    flex-shrink: 0;
+    padding: 7px 10px;
+  }
+
+  .nav-spacer {
+    display: none;
+  }
+
+  .main-stage {
+    overflow: visible;
+  }
+
+  .keyboard-stage {
+    padding: 10px 12px;
+  }
+
+  .keyboard-viewport {
+    justify-content: flex-start;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 6px;
+  }
+
+  .keyboard-chassis {
+    --unit: 30px;
+    --gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .control-deck {
+    padding: 12px;
+    grid-template-columns: 1fr;
+  }
+
+  .visualizer-grid {
+    grid-template-columns: 1fr;
   }
 }
 

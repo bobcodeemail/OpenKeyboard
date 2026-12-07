@@ -158,10 +158,24 @@ export class SwitchVisualizer {
     if (this.history.length > 160) this.history.shift();
   }
 
+  syncCanvasSize(canvas, ctx) {
+    const rect = canvas.getBoundingClientRect();
+    const cssW = Math.max(1, Math.round(rect.width || canvas.width));
+    const cssH = Math.max(1, Math.round(rect.height || canvas.height));
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const targetW = Math.round(cssW * dpr);
+    const targetH = Math.round(cssH * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { W: cssW, H: cssH };
+  }
+
   drawSwitchCrossSection() {
     const ctx = this.sCtx;
-    const W = this.switchCanvas.width;
-    const H = this.switchCanvas.height;
+    const { W, H } = this.syncCanvasSize(this.switchCanvas, ctx);
     ctx.clearRect(0, 0, W, H);
 
     const topY = 22;
@@ -247,48 +261,50 @@ export class SwitchVisualizer {
 
   drawWaveform() {
     const ctx = this.wCtx;
-    const W = this.waveCanvas.width;
-    const H = this.waveCanvas.height;
+    const { W, H } = this.syncCanvasSize(this.waveCanvas, ctx);
     ctx.clearRect(0, 0, W, H);
 
-    const padTop = 14;
+    const padTop = 16;
     const padBot = 14;
+    const padLeft = 34;
+    const usableW = Math.max(10, W - padLeft);
     const usableH = H - padTop - padBot;
     const mmToY = (mm) => padTop + (mm / 4.0) * usableH;
 
     // Horizontal grid lines (0, 1, 2, 3, 4 mm)
     ctx.strokeStyle = 'rgba(255,255,255,0.06)';
     ctx.lineWidth = 1;
-    ctx.font = '500 9px "JetBrains Mono", monospace';
-    ctx.fillStyle = '#5a6375';
-    ctx.textAlign = 'left';
+    ctx.font = '500 10px "JetBrains Mono", monospace';
+    ctx.fillStyle = '#6b7485';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
 
     for (let mm = 0; mm <= 4; mm++) {
-      const y = mmToY(mm);
+      const y = Math.round(mmToY(mm)) + 0.5;
       ctx.beginPath();
-      ctx.moveTo(0, y);
+      ctx.moveTo(padLeft, y);
       ctx.lineTo(W, y);
       ctx.stroke();
-      ctx.fillText(`${mm}.0`, 4, y - 2);
+      ctx.fillText(`${mm}.0`, padLeft - 6, y);
     }
 
     // Actuation line
-    const actY = mmToY(this.config.actuation);
-    ctx.strokeStyle = 'rgba(255, 116, 38, 0.8)';
-    ctx.setLineDash([4, 4]);
+    const actY = Math.round(mmToY(this.config.actuation)) + 0.5;
+    ctx.strokeStyle = 'rgba(255, 116, 38, 0.85)';
+    ctx.setLineDash([5, 4]);
     ctx.beginPath();
-    ctx.moveTo(0, actY);
+    ctx.moveTo(padLeft, actY);
     ctx.lineTo(W, actY);
     ctx.stroke();
     ctx.setLineDash([]);
 
     // Shaded actuated regions
-    const stepX = W / (this.history.length - 1);
+    const stepX = usableW / (this.history.length - 1);
     for (let i = 1; i < this.history.length; i++) {
       const pt = this.history[i];
       if (pt.actuated) {
         ctx.fillStyle = 'rgba(34, 211, 122, 0.12)';
-        ctx.fillRect((i - 1) * stepX, padTop, stepX + 1, usableH);
+        ctx.fillRect(padLeft + (i - 1) * stepX, padTop, stepX + 1, usableH);
       }
     }
 
@@ -302,7 +318,7 @@ export class SwitchVisualizer {
         startedRt = false;
         return;
       }
-      const x = i * stepX;
+      const x = padLeft + i * stepX;
       const y = mmToY(pt.rtLine);
       if (!startedRt) {
         ctx.moveTo(x, y);
@@ -318,7 +334,7 @@ export class SwitchVisualizer {
     ctx.lineWidth = 2.2;
     ctx.beginPath();
     this.history.forEach((pt, i) => {
-      const x = i * stepX;
+      const x = padLeft + i * stepX;
       const y = mmToY(pt.travel);
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);

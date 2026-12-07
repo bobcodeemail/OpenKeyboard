@@ -691,6 +691,22 @@ namespace OpenKeyboard
                         platform = "windows-win32-tray"
                     });
                 }
+                else if (path == "/api/bridge/update" && req.HttpMethod == "POST")
+                {
+                    var body = ReadJsonBody(req);
+                    string dlUrl = (body != null && body.ContainsKey("downloadUrl") && !string.IsNullOrEmpty(Convert.ToString(body["downloadUrl"])))
+                        ? Convert.ToString(body["downloadUrl"])
+                        : TrayPopupForm.DefaultDownloadUrl;
+                    SendJson(resp, 200, new { ok = true, message = "Downloading and installing update..." });
+                    ThreadPool.QueueUserWorkItem(_ =>
+                    {
+                        try
+                        {
+                            TrayPopupForm.DownloadAndInstallUpdate(dlUrl, Program.RequestExit);
+                        }
+                        catch { }
+                    });
+                }
                 else if (path == "/api/hid/devices" && req.HttpMethod == "GET")
                 {
                     // vid=0 returns all USB HID devices so OpenKeyboard can auto-detect SteelSeries, VIA/Vial (0xFF60), Keychron, Wooting, etc.
@@ -925,9 +941,10 @@ namespace OpenKeyboard
 
         private const string StartupRegKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string AppName = "OpenKeyboard";
-        public const string CurrentVersion = "0.9.1";
+        public const string CurrentVersion = "0.9.2";
         private const string VersionManifestUrl = "https://raw.githubusercontent.com/bobcodeemail/OpenKeyboard/main/version.json";
         private const string LatestReleaseApi = "https://api.github.com/repos/bobcodeemail/OpenKeyboard/releases/latest";
+        public const string DefaultDownloadUrl = "https://github.com/bobcodeemail/OpenKeyboard/releases/latest/download/OpenKeyboard.exe";
         private const string ReleasesPageUrl = "https://github.com/bobcodeemail/OpenKeyboard/releases/latest";
         private const int WM_ACTIVATE = 0x0006;
         private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
@@ -1190,6 +1207,54 @@ namespace OpenKeyboard
             catch { return false; }
         }
 
+        public static void DownloadAndInstallUpdate(string downloadUrl, Action requestExit)
+        {
+            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
+            string currentExe = Application.ExecutablePath;
+            string newExe = currentExe + ".new";
+            string batPath = Path.Combine(Path.GetTempPath(), "openkeyboard_selfupdate.cmd");
+
+            using (var wc = new WebClient())
+            {
+                wc.Headers.Add("User-Agent", "OpenKeyboard/" + CurrentVersion);
+                wc.DownloadFile(downloadUrl, newExe);
+            }
+
+            // Sanity-check PE header ("MZ") and file size (>200 KB) before replacing
+            var fi = new FileInfo(newExe);
+            if (!fi.Exists || fi.Length < 200 * 1024)
+                throw new Exception("Downloaded update file was incomplete or invalid.");
+            using (var fs = File.OpenRead(newExe))
+            {
+                if (fs.ReadByte() != 'M' || fs.ReadByte() != 'Z')
+                    throw new Exception("Downloaded file is not a valid Windows executable.");
+            }
+
+            string script =
+                "@echo off\r\n" +
+                "ping 127.0.0.1 -n 3 >nul\r\n" +
+                ":retry\r\n" +
+                "move /Y \"" + newExe + "\" \"" + currentExe + "\" >nul 2>&1\r\n" +
+                "if errorlevel 1 (\r\n" +
+                "  ping 127.0.0.1 -n 2 >nul\r\n" +
+                "  goto retry\r\n" +
+                ")\r\n" +
+                "start \"\" \"" + currentExe + "\"\r\n" +
+                "del \"%~f0\" >nul 2>&1\r\n";
+
+            File.WriteAllText(batPath, script, Encoding.ASCII);
+
+            var psi = new ProcessStartInfo("cmd.exe", "/c \"" + batPath + "\"")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden
+            };
+            Process.Start(psi);
+
+            if (requestExit != null) requestExit();
+        }
+
         public void CheckForUpdates()
         {
             _btnCheckUpdate.Text = "Checking GitHub...";
@@ -1202,7 +1267,7 @@ namespace OpenKeyboard
                     ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
                     var ser = new JavaScriptSerializer();
                     string tag = "";
-                    string htmlUrl = ReleasesPageUrl;
+                    string downloadUrl = DefaultDownloadUrl;
 
                     // Try raw version.json first to avoid unauthenticated GitHub API HTTP 403 rate limits
                     try
@@ -1218,7 +1283,7 @@ namespace OpenKeyboard
                             {
                                 if (mData.ContainsKey("tag")) tag = Convert.ToString(mData["tag"]);
                                 else if (mData.ContainsKey("version")) tag = Convert.ToString(mData["version"]);
-                                if (mData.ContainsKey("releaseUrl")) htmlUrl = Convert.ToString(mData["releaseUrl"]);
+                                if (mData.ContainsKey("downloadUrl")) downloadUrl = Convert.ToString(mData["downloadUrl"]);
                             }
                         }
                     }
@@ -1237,7 +1302,6 @@ namespace OpenKeyboard
 
                         var data = ser.Deserialize<Dictionary<string, object>>(body);
                         tag = data.ContainsKey("tag_name") ? Convert.ToString(data["tag_name"]) : "";
-                        htmlUrl = data.ContainsKey("html_url") ? Convert.ToString(data["html_url"]) : ReleasesPageUrl;
                     }
 
                     BeginInvoke((Action)(() =>
@@ -1245,16 +1309,39 @@ namespace OpenKeyboard
                         _btnCheckUpdate.Enabled = true;
                         if (IsNewerVersion(tag, CurrentVersion))
                         {
-                            _btnCheckUpdate.Text = "Update Available (" + tag + ") — Click to Download";
+                            _btnCheckUpdate.Text = "Installing " + tag + "...";
                             var ans = MessageBox.Show(
-                                "A new version of OpenKeyboard (" + tag + ") is available on GitHub!\n\nYou are currently running v" + CurrentVersion + ".\nOpen the download page now?",
+                                "A new version of OpenKeyboard (" + tag + ") is available!\n\nYou are currently running v" + CurrentVersion + ".\nDownload and install automatically now?",
                                 "OpenKeyboard Update Available",
                                 MessageBoxButtons.YesNo,
                                 MessageBoxIcon.Information
                             );
                             if (ans == DialogResult.Yes)
                             {
-                                try { Process.Start(new ProcessStartInfo(htmlUrl) { UseShellExecute = true }); } catch { }
+                                _btnCheckUpdate.Enabled = false;
+                                ThreadPool.QueueUserWorkItem(__ =>
+                                {
+                                    try
+                                    {
+                                        DownloadAndInstallUpdate(downloadUrl, () =>
+                                        {
+                                            BeginInvoke((Action)(() => _onExit()));
+                                        });
+                                    }
+                                    catch (Exception uex)
+                                    {
+                                        BeginInvoke((Action)(() =>
+                                        {
+                                            _btnCheckUpdate.Enabled = true;
+                                            _btnCheckUpdate.Text = "Check for Updates";
+                                            MessageBox.Show("Auto-update failed:\n\n" + uex.Message, "OpenKeyboard", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                                        }));
+                                    }
+                                });
+                            }
+                            else
+                            {
+                                _btnCheckUpdate.Text = "Update Ready (" + tag + ")";
                             }
                         }
                         else
@@ -1319,6 +1406,8 @@ namespace OpenKeyboard
 
     static class Program
     {
+        public static Action RequestExit;
+
         private static Icon CreateAppIcon()
         {
             try
@@ -1392,6 +1481,14 @@ namespace OpenKeyboard
                     if (tray != null) { tray.Visible = false; tray.Dispose(); }
                     server.Stop();
                     Application.Exit();
+                };
+                RequestExit = () =>
+                {
+                    if (popup != null && popup.IsHandleCreated)
+                    {
+                        try { popup.BeginInvoke(exitApp); return; } catch { }
+                    }
+                    exitApp();
                 };
 
                 popup = new TrayPopupForm(server.Url, exitApp);

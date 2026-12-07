@@ -28,7 +28,7 @@ const btnCheckUpdates = document.getElementById('btnCheckUpdates');
 const btnVerifyDevice = document.getElementById('btnVerifyDevice');
 const btnSaveKeyboard = document.getElementById('btnSaveKeyboard');
 
-const APP_VERSION = '0.9.1';
+const APP_VERSION = '0.9.2';
 const VERSION_MANIFEST_URL = 'https://raw.githubusercontent.com/bobcodeemail/OpenKeyboard/main/version.json';
 const GITHUB_RELEASES_API = 'https://api.github.com/repos/bobcodeemail/OpenKeyboard/releases/latest';
 const landingScreen = document.getElementById('landingScreen');
@@ -1033,7 +1033,7 @@ if (btnCheckUpdates) {
     btnCheckUpdates.disabled = true;
     try {
       let latestTag = '';
-      let url = 'https://github.com/bobcodeemail/OpenKeyboard/releases/latest';
+      let downloadUrl = 'https://github.com/bobcodeemail/OpenKeyboard/releases/latest/download/OpenKeyboard.exe';
 
       // Use raw version.json first to avoid unauthenticated GitHub API 60 req/hr 403 rate limits
       try {
@@ -1041,7 +1041,7 @@ if (btnCheckUpdates) {
         if (manifestRes.ok) {
           const manifest = await manifestRes.json();
           latestTag = manifest.tag || manifest.version || '';
-          if (manifest.releaseUrl) url = manifest.releaseUrl;
+          if (manifest.downloadUrl) downloadUrl = manifest.downloadUrl;
         }
       } catch {
         // fall through to GitHub API fallback
@@ -1052,14 +1052,28 @@ if (btnCheckUpdates) {
         if (!res.ok) throw new Error(`Update server HTTP ${res.status}`);
         const data = await res.json();
         latestTag = data.tag_name || '';
-        if (data.html_url) url = data.html_url;
       }
 
       if (isNewerSemver(latestTag, APP_VERSION)) {
-        btnCheckUpdates.textContent = `Update ${latestTag} Ready!`;
-        btnCheckUpdates.classList.add('active');
-        showToast(`New version ${latestTag} available on GitHub! Opening release page...`, 'success');
-        window.open(url, '_blank', 'noopener');
+        // If Local HID Bridge is running, pull & install directly over the existing OpenKeyboard.exe!
+        const bridgeUp = hid.bridgeAvailable || (['localhost', '127.0.0.1'].includes(window.location.hostname) && await hid.probeBridge());
+        if (bridgeUp) {
+          btnCheckUpdates.textContent = `Installing ${latestTag}...`;
+          btnCheckUpdates.classList.add('active');
+          const updRes = await fetch(`${hid.bridgeUrl}/api/bridge/update`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ downloadUrl }),
+          });
+          if (!updRes.ok) throw new Error(`Bridge update HTTP ${updRes.status}`);
+          showToast(`Downloading & installing ${latestTag} over OpenKeyboard.exe — restarting automatically...`, 'success');
+          setTimeout(() => window.location.reload(), 5500);
+        } else {
+          // Pure web mode: reload to pull the latest deployed web version
+          btnCheckUpdates.textContent = `Updating to ${latestTag}...`;
+          showToast(`New version ${latestTag} available — refreshing app...`, 'success');
+          setTimeout(() => window.location.reload(), 900);
+        }
       } else {
         btnCheckUpdates.textContent = `v${APP_VERSION} · Up to Date`;
         showToast(`You're on the latest version (v${APP_VERSION}).`, 'info');
