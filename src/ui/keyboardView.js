@@ -215,6 +215,9 @@ export class KeyboardView {
             if (this.justFinishedDrag) return;
             const additive = ev.shiftKey || ev.ctrlKey || ev.metaKey;
             this.store.toggleKeySelection(item.code, additive);
+            if (this.store.state.activeTab === 'inspector') {
+              this.store.setTab('actuation');
+            }
           });
         }
 
@@ -346,6 +349,9 @@ export class KeyboardView {
           this.store.setSelectedKeys([...this.store.state.selectedKeys, ...hitCodes]);
         } else {
           this.store.setSelectedKeys(hitCodes);
+        }
+        if (this.store.state.activeTab === 'inspector') {
+          this.store.setTab('actuation');
         }
       }
 

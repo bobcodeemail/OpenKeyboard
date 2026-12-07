@@ -15,7 +15,7 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 
-namespace Apexility
+namespace OpenKeyboard
 {
     public class HidDeviceInfo
     {
@@ -924,7 +924,8 @@ namespace Apexility
 
         private const string StartupRegKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string AppName = "OpenKeyboard";
-        public const string CurrentVersion = "0.7.0";
+        public const string CurrentVersion = "0.8.0";
+        private const string VersionManifestUrl = "https://raw.githubusercontent.com/bobcodeemail/OpenKeyboard/main/version.json";
         private const string LatestReleaseApi = "https://api.github.com/repos/bobcodeemail/OpenKeyboard/releases/latest";
         private const string ReleasesPageUrl = "https://github.com/bobcodeemail/OpenKeyboard/releases/latest";
         private const int WM_ACTIVATE = 0x0006;
@@ -1198,19 +1199,45 @@ namespace Apexility
                 try
                 {
                     ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
-                    var req = (HttpWebRequest)WebRequest.Create(LatestReleaseApi);
-                    req.UserAgent = "Apexility/" + CurrentVersion;
-                    req.Timeout = 6000;
-
-                    string body;
-                    using (var resp = (HttpWebResponse)req.GetResponse())
-                    using (var sr = new StreamReader(resp.GetResponseStream()))
-                        body = sr.ReadToEnd();
-
                     var ser = new JavaScriptSerializer();
-                    var data = ser.Deserialize<Dictionary<string, object>>(body);
-                    string tag = data.ContainsKey("tag_name") ? Convert.ToString(data["tag_name"]) : "";
-                    string htmlUrl = data.ContainsKey("html_url") ? Convert.ToString(data["html_url"]) : ReleasesPageUrl;
+                    string tag = "";
+                    string htmlUrl = ReleasesPageUrl;
+
+                    // Try raw version.json first to avoid unauthenticated GitHub API HTTP 403 rate limits
+                    try
+                    {
+                        var mReq = (HttpWebRequest)WebRequest.Create(VersionManifestUrl + "?t=" + DateTime.UtcNow.Ticks);
+                        mReq.UserAgent = "OpenKeyboard/" + CurrentVersion;
+                        mReq.Timeout = 6000;
+                        using (var mResp = (HttpWebResponse)mReq.GetResponse())
+                        using (var mSr = new StreamReader(mResp.GetResponseStream()))
+                        {
+                            var mData = ser.Deserialize<Dictionary<string, object>>(mSr.ReadToEnd());
+                            if (mData != null)
+                            {
+                                if (mData.ContainsKey("tag")) tag = Convert.ToString(mData["tag"]);
+                                else if (mData.ContainsKey("version")) tag = Convert.ToString(mData["version"]);
+                                if (mData.ContainsKey("releaseUrl")) htmlUrl = Convert.ToString(mData["releaseUrl"]);
+                            }
+                        }
+                    }
+                    catch { }
+
+                    if (string.IsNullOrEmpty(tag))
+                    {
+                        var req = (HttpWebRequest)WebRequest.Create(LatestReleaseApi);
+                        req.UserAgent = "OpenKeyboard/" + CurrentVersion;
+                        req.Timeout = 6000;
+
+                        string body;
+                        using (var resp = (HttpWebResponse)req.GetResponse())
+                        using (var sr = new StreamReader(resp.GetResponseStream()))
+                            body = sr.ReadToEnd();
+
+                        var data = ser.Deserialize<Dictionary<string, object>>(body);
+                        tag = data.ContainsKey("tag_name") ? Convert.ToString(data["tag_name"]) : "";
+                        htmlUrl = data.ContainsKey("html_url") ? Convert.ToString(data["html_url"]) : ReleasesPageUrl;
+                    }
 
                     BeginInvoke((Action)(() =>
                     {
@@ -1219,8 +1246,8 @@ namespace Apexility
                         {
                             _btnCheckUpdate.Text = "Update Available (" + tag + ") — Click to Download";
                             var ans = MessageBox.Show(
-                                "A new version of Apexility (" + tag + ") is available on GitHub!\n\nYou are currently running v" + CurrentVersion + ".\nOpen the download page now?",
-                                "Apexility Update Available",
+                                "A new version of OpenKeyboard (" + tag + ") is available on GitHub!\n\nYou are currently running v" + CurrentVersion + ".\nOpen the download page now?",
+                                "OpenKeyboard Update Available",
                                 MessageBoxButtons.YesNo,
                                 MessageBoxIcon.Information
                             );
@@ -1232,7 +1259,7 @@ namespace Apexility
                         else
                         {
                             _btnCheckUpdate.Text = "Up to Date (v" + CurrentVersion + ")";
-                            MessageBox.Show("You're already on the latest version (v" + CurrentVersion + ").", "Apexility", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            MessageBox.Show("You're already on the latest version (v" + CurrentVersion + ").", "OpenKeyboard", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         }
                     }));
                 }
@@ -1242,7 +1269,7 @@ namespace Apexility
                     {
                         _btnCheckUpdate.Enabled = true;
                         _btnCheckUpdate.Text = "Check for Updates";
-                        MessageBox.Show("Could not check GitHub for updates.\n\n" + ex.Message, "Apexility", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        MessageBox.Show("Could not check GitHub for updates.\n\n" + ex.Message, "OpenKeyboard", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     }));
                 }
             });
@@ -1291,7 +1318,7 @@ namespace Apexility
 
     static class Program
     {
-        private static Icon CreateApexilityIcon()
+        private static Icon CreateAppIcon()
         {
             try
             {
@@ -1328,7 +1355,7 @@ namespace Apexility
         static void Main(string[] args)
         {
             bool createdNew;
-            using (var mutex = new Mutex(true, "Apexility_Local_HID_Bridge_SingleInstance", out createdNew))
+            using (var mutex = new Mutex(true, "OpenKeyboard_Local_HID_Bridge_SingleInstance", out createdNew))
             {
                 if (!createdNew)
                 {
@@ -1348,7 +1375,7 @@ namespace Apexility
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show("Could not start Apexility on http://localhost:8080/.\n\n" + ex.Message, "Apexility", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show("Could not start OpenKeyboard on http://localhost:8080/.\n\n" + ex.Message, "OpenKeyboard", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return;
                 }
 
@@ -1378,7 +1405,7 @@ namespace Apexility
 
                 tray = new NotifyIcon
                 {
-                    Icon = CreateApexilityIcon(),
+                    Icon = CreateAppIcon(),
                     Text = "OpenKeyboard — Universal HID Bridge (localhost:8080)",
                     Visible = true,
                     ContextMenuStrip = menu

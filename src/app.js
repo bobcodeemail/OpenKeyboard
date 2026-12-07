@@ -1,5 +1,5 @@
 /**
- * Apexility — Main Application Controller
+ * OpenKeyboard — Main Application Controller
  */
 
 import { AppStore, WASD_KEYS, FPS_CLUSTER, MODIFIER_KEYS, QUICK_PRESETS } from './state/store.js';
@@ -28,12 +28,19 @@ const btnCheckUpdates = document.getElementById('btnCheckUpdates');
 const btnVerifyDevice = document.getElementById('btnVerifyDevice');
 const btnSaveKeyboard = document.getElementById('btnSaveKeyboard');
 
-const APP_VERSION = '0.7.0';
+const APP_VERSION = '0.8.0';
+const VERSION_MANIFEST_URL = 'https://raw.githubusercontent.com/bobcodeemail/OpenKeyboard/main/version.json';
 const GITHUB_RELEASES_API = 'https://api.github.com/repos/bobcodeemail/OpenKeyboard/releases/latest';
 const landingScreen = document.getElementById('landingScreen');
+const downloadScreen = document.getElementById('downloadScreen');
 const appShell = document.getElementById('app');
 const btnBackHome = document.getElementById('btnBackHome');
 const btnTopHome = document.getElementById('btnTopHome');
+const btnNavDownload = document.getElementById('btnNavDownload');
+const btnDlLogoHome = document.getElementById('btnDlLogoHome');
+const btnDlBackHome = document.getElementById('btnDlBackHome');
+const btnDlOpenApp = document.getElementById('btnDlOpenApp');
+const btnDlHeroOpenApp = document.getElementById('btnDlHeroOpenApp');
 const btnLandingOpenApp = document.getElementById('btnLandingOpenApp');
 const btnHeroConnect = document.getElementById('btnHeroConnect');
 const btnHeroDemo = document.getElementById('btnHeroDemo');
@@ -703,7 +710,7 @@ function renderPresetsTab() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `apexility-${store.activeProfile.name.toLowerCase().replace(/\s+/g, '-')}.json`;
+    a.download = `openkeyboard-${store.activeProfile.name.toLowerCase().replace(/\s+/g, '-')}.json`;
     a.click();
     URL.revokeObjectURL(url);
     showToast('Exported profile JSON!', 'success');
@@ -1022,11 +1029,28 @@ if (btnCheckUpdates) {
     btnCheckUpdates.textContent = 'Checking...';
     btnCheckUpdates.disabled = true;
     try {
-      const res = await fetch(GITHUB_RELEASES_API, { headers: { Accept: 'application/vnd.github+json' } });
-      if (!res.ok) throw new Error(`GitHub API HTTP ${res.status}`);
-      const data = await res.json();
-      const latestTag = data.tag_name || '';
-      const url = data.html_url || 'https://github.com/bobcodeemail/apexility/releases/latest';
+      let latestTag = '';
+      let url = 'https://github.com/bobcodeemail/OpenKeyboard/releases/latest';
+
+      // Use raw version.json first to avoid unauthenticated GitHub API 60 req/hr 403 rate limits
+      try {
+        const manifestRes = await fetch(`${VERSION_MANIFEST_URL}?t=${Date.now()}`, { cache: 'no-store' });
+        if (manifestRes.ok) {
+          const manifest = await manifestRes.json();
+          latestTag = manifest.tag || manifest.version || '';
+          if (manifest.releaseUrl) url = manifest.releaseUrl;
+        }
+      } catch {
+        // fall through to GitHub API fallback
+      }
+
+      if (!latestTag) {
+        const res = await fetch(GITHUB_RELEASES_API, { headers: { Accept: 'application/vnd.github+json' } });
+        if (!res.ok) throw new Error(`Update server HTTP ${res.status}`);
+        const data = await res.json();
+        latestTag = data.tag_name || '';
+        if (data.html_url) url = data.html_url;
+      }
 
       if (isNewerSemver(latestTag, APP_VERSION)) {
         btnCheckUpdates.textContent = `Update ${latestTag} Ready!`;
@@ -1139,31 +1163,31 @@ const SHOWCASE_KEYBOARDS = [
     name: 'SteelSeries Apex Pro Mini',
     modelId: 'apex_pro_mini',
     status: 'verified',
-    image: './assets/keyboards/apex-pro-mini.jpg',
+    image: './assets/keyboards/apex-pro-mini.png',
   },
   {
     name: 'SteelSeries Apex Pro TKL',
     modelId: 'apex_pro_tkl',
     status: 'untested',
-    image: './assets/keyboards/apex-pro-tkl.jpg',
+    image: './assets/keyboards/apex-pro-tkl.png',
   },
   {
     name: 'Wooting 60HE+',
     modelId: 'apex_pro_mini',
     status: 'untested',
-    image: './assets/keyboards/wooting-60he.jpg',
+    image: './assets/keyboards/wooting-60he.png',
   },
   {
     name: 'Keychron Q1 HE (VIA/QMK)',
     modelId: 'apex_pro_tkl',
     status: 'untested',
-    image: './assets/keyboards/keychron-q1-he.jpg',
+    image: './assets/keyboards/keychron-q1-he.png',
   },
   {
     name: 'VIA / Vial Custom QMK',
     modelId: 'apex_pro_tkl',
     status: 'untested',
-    image: './assets/keyboards/custom-qmk.jpg',
+    image: './assets/keyboards/custom-qmk.png',
   },
 ];
 
@@ -1272,14 +1296,25 @@ function startCarouselLoop() {
 
 function enterConfigurator() {
   if (landingScreen) landingScreen.classList.add('hidden');
+  if (downloadScreen) downloadScreen.classList.add('hidden');
   if (appShell) appShell.classList.remove('hidden');
   renderAll();
 }
 
 function showLanding() {
   if (appShell) appShell.classList.add('hidden');
+  if (downloadScreen) downloadScreen.classList.add('hidden');
   if (landingScreen) landingScreen.classList.remove('hidden');
   scanLandingUsbDevices();
+}
+
+function showDownload() {
+  if (appShell) appShell.classList.add('hidden');
+  if (landingScreen) landingScreen.classList.add('hidden');
+  if (downloadScreen) {
+    downloadScreen.classList.remove('hidden');
+    downloadScreen.scrollTop = 0;
+  }
 }
 
 async function scanLandingUsbDevices() {
@@ -1335,6 +1370,11 @@ if (btnLandingOpenApp) btnLandingOpenApp.addEventListener('click', enterConfigur
 if (btnHeroDemo) btnHeroDemo.addEventListener('click', enterConfigurator);
 if (btnBackHome) btnBackHome.addEventListener('click', showLanding);
 if (btnTopHome) btnTopHome.addEventListener('click', showLanding);
+if (btnNavDownload) btnNavDownload.addEventListener('click', showDownload);
+if (btnDlLogoHome) btnDlLogoHome.addEventListener('click', showLanding);
+if (btnDlBackHome) btnDlBackHome.addEventListener('click', showLanding);
+if (btnDlOpenApp) btnDlOpenApp.addEventListener('click', enterConfigurator);
+if (btnDlHeroOpenApp) btnDlHeroOpenApp.addEventListener('click', enterConfigurator);
 if (btnHeroConnect) {
   btnHeroConnect.addEventListener('click', async () => {
     const bridgeUp = await hid.probeBridge();

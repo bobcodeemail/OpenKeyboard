@@ -17,11 +17,12 @@ $Assets = @(
     @("src\state\store.js",                "web.src.state.store.js"),
     @("src\ui\keyboardView.js",            "web.src.ui.keyboardView.js"),
     @("src\ui\switchVisualizer.js",        "web.src.ui.switchVisualizer.js"),
-    @("assets\keyboards\apex-pro-mini.jpg","web.assets.keyboards.apex-pro-mini.jpg"),
-    @("assets\keyboards\apex-pro-tkl.jpg", "web.assets.keyboards.apex-pro-tkl.jpg"),
-    @("assets\keyboards\wooting-60he.jpg", "web.assets.keyboards.wooting-60he.jpg"),
-    @("assets\keyboards\keychron-q1-he.jpg","web.assets.keyboards.keychron-q1-he.jpg"),
-    @("assets\keyboards\custom-qmk.jpg",   "web.assets.keyboards.custom-qmk.jpg")
+    @("assets\keyboards\apex-pro-mini.png","web.assets.keyboards.apex-pro-mini.png"),
+    @("assets\keyboards\apex-pro-tkl.png", "web.assets.keyboards.apex-pro-tkl.png"),
+    @("assets\keyboards\wooting-60he.png", "web.assets.keyboards.wooting-60he.png"),
+    @("assets\keyboards\keychron-q1-he.png","web.assets.keyboards.keychron-q1-he.png"),
+    @("assets\keyboards\custom-qmk.png",   "web.assets.keyboards.custom-qmk.png"),
+    @("version.json",                      "web.version.json")
 )
 
 $ResArgs = @()

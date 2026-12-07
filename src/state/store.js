@@ -1,11 +1,11 @@
 /**
- * Reactive state store for Apexility.
+ * Reactive state store for OpenKeyboard.
  * Persists profiles and keyboard selection to localStorage.
  */
 
 import { getOmniKeys } from '../models/keyboards.js';
 
-const STORAGE_KEY = 'apexility_state_v1';
+const STORAGE_KEY = 'openkeyboard_state_v1';
 
 export const FPS_CLUSTER = [
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ControlLeft',
@@ -361,7 +361,7 @@ export class AppStore {
   exportActiveProfile() {
     return JSON.stringify(
       {
-        app: 'Apexility',
+        app: 'OpenKeyboard',
         version: 1,
         modelId: this.state.modelId,
         profile: this.activeProfile,
@@ -375,7 +375,7 @@ export class AppStore {
     const parsed = JSON.parse(jsonText);
     const incoming = parsed.profile || parsed;
     if (!incoming || !incoming.keys) {
-      throw new Error('Invalid Apexility profile JSON.');
+      throw new Error('Invalid OpenKeyboard profile JSON.');
     }
     const slot = this.activeProfile.slot;
     this.state.profiles[this.state.activeProfileIndex] = {
