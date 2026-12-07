@@ -35,7 +35,7 @@
 
       <div class="landing-nav-links">
         <a href="https://github.com/bobcodeemail/OpenKeyboard#supported-ecosystems--verification-status" target="_blank" rel="noopener" class="nav-link">Supported Devices</a>
-        <a href="https://github.com/bobcodeemail/OpenKeyboard/releases" target="_blank" rel="noopener" class="nav-link">Releases</a>
+        <a href="https://github.com/bobcodeemail/OpenKeyboard/releases/latest" target="_blank" rel="noopener" class="nav-link">Download Bridge (Firefox)</a>
         <a href="https://github.com/bobcodeemail/OpenKeyboard" target="_blank" rel="noopener" class="nav-link">GitHub</a>
       </div>
 
@@ -67,7 +67,7 @@
       </div>
 
       <div class="hero-compat-note">
-        <span>Works in Firefox (via OpenKeyboard Bridge), Chrome, Edge &amp; Opera · v0.6.0</span>
+        <span>Works natively in Chrome &amp; Edge (WebHID) · Firefox supported via optional OpenKeyboard Bridge · v0.7.0</span>
       </div>
 
       <!-- Auto-detected USB keyboards (populated live if plugged in!) -->
@@ -95,8 +95,12 @@
       </div>
       <div class="brand-marquee">
         <div class="brand-marquee-track">
-          <span>SteelSeries</span><span>Keychron</span><span>Wooting</span><span>VIA</span><span>Vial</span><span>QMK</span><span>NuPhy</span><span>Akko</span><span>MonsGeek</span><span>Glorious</span><span>Meletrix</span><span>Mode</span><span>KBDFans</span><span>Lemokey</span>
-          <span>SteelSeries</span><span>Keychron</span><span>Wooting</span><span>VIA</span><span>Vial</span><span>QMK</span><span>NuPhy</span><span>Akko</span><span>MonsGeek</span><span>Glorious</span><span>Meletrix</span><span>Mode</span><span>KBDFans</span><span>Lemokey</span>
+          <div class="brand-marquee-group">
+            <span>SteelSeries</span><span>Keychron</span><span>Wooting</span><span>VIA</span><span>Vial</span><span>QMK</span><span>NuPhy</span><span>Akko</span><span>MonsGeek</span><span>Glorious</span><span>Meletrix</span><span>Mode</span><span>KBDFans</span><span>Lemokey</span>
+          </div>
+          <div class="brand-marquee-group" aria-hidden="true">
+            <span>SteelSeries</span><span>Keychron</span><span>Wooting</span><span>VIA</span><span>Vial</span><span>QMK</span><span>NuPhy</span><span>Akko</span><span>MonsGeek</span><span>Glorious</span><span>Meletrix</span><span>Mode</span><span>KBDFans</span><span>Lemokey</span>
+          </div>
         </div>
       </div>
     </footer>
@@ -126,6 +130,8 @@
           </div>
         </button>
 
+        <button id="btnTopHome" class="chip-btn" title="Return to Welcome &amp; Keyboard Chooser">← Home</button>
+
         <div class="divider-v"></div>
 
         <!-- Model Switcher -->
@@ -144,7 +150,7 @@
 
       <div class="topbar-right">
         <button id="btnVerifyDevice" class="chip-btn verify-pill hidden" title="Test this keyboard and send a verification report to GitHub">⚠ Untested · Verify / Report</button>
-        <button id="btnCheckUpdates" class="chip-btn" title="Check GitHub for a newer version of OpenKeyboard">v0.6.0 · Check Updates</button>
+        <button id="btnCheckUpdates" class="chip-btn" title="Check GitHub for a newer version of OpenKeyboard">v0.7.0 · Check Updates</button>
 
         <div id="connectionBadge" class="conn-badge demo" title="Connection status">
           <span class="conn-dot"></span>

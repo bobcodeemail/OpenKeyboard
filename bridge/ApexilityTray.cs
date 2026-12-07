@@ -598,6 +598,8 @@ namespace Apexility
             { ".json", "application/json; charset=utf-8" },
             { ".svg", "image/svg+xml" },
             { ".png", "image/png" },
+            { ".jpg", "image/jpeg" },
+            { ".jpeg", "image/jpeg" },
             { ".ico", "image/x-icon" }
         };
 
@@ -668,6 +670,7 @@ namespace Apexility
                 resp.Headers.Add("Access-Control-Allow-Origin", "*");
                 resp.Headers.Add("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
                 resp.Headers.Add("Access-Control-Allow-Headers", "Content-Type");
+                resp.Headers.Add("Access-Control-Allow-Private-Network", "true");
 
                 if (req.HttpMethod == "OPTIONS")
                 {
@@ -921,7 +924,7 @@ namespace Apexility
 
         private const string StartupRegKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string AppName = "OpenKeyboard";
-        public const string CurrentVersion = "0.6.0";
+        public const string CurrentVersion = "0.7.0";
         private const string LatestReleaseApi = "https://api.github.com/repos/bobcodeemail/OpenKeyboard/releases/latest";
         private const string ReleasesPageUrl = "https://github.com/bobcodeemail/OpenKeyboard/releases/latest";
         private const int WM_ACTIVATE = 0x0006;

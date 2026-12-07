@@ -119,7 +119,8 @@ const APEX_PRO_MINI_68_TABLE = [
   0xe1, 0xe2, 0xe3, 0xe4, 0xe5, 0xe6, 0xe7, 0xf0,
 ];
 const DEFAULT_BRIDGE_URL =
-  typeof window !== 'undefined' && window.location.protocol.startsWith('http')
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
     ? window.location.origin
     : 'http://localhost:8080';
 

@@ -28,11 +28,12 @@ const btnCheckUpdates = document.getElementById('btnCheckUpdates');
 const btnVerifyDevice = document.getElementById('btnVerifyDevice');
 const btnSaveKeyboard = document.getElementById('btnSaveKeyboard');
 
-const APP_VERSION = '0.6.0';
+const APP_VERSION = '0.7.0';
 const GITHUB_RELEASES_API = 'https://api.github.com/repos/bobcodeemail/OpenKeyboard/releases/latest';
 const landingScreen = document.getElementById('landingScreen');
 const appShell = document.getElementById('app');
 const btnBackHome = document.getElementById('btnBackHome');
+const btnTopHome = document.getElementById('btnTopHome');
 const btnLandingOpenApp = document.getElementById('btnLandingOpenApp');
 const btnHeroConnect = document.getElementById('btnHeroConnect');
 const btnHeroDemo = document.getElementById('btnHeroDemo');
@@ -1138,46 +1139,31 @@ const SHOWCASE_KEYBOARDS = [
     name: 'SteelSeries Apex Pro Mini',
     modelId: 'apex_pro_mini',
     status: 'verified',
-    accent: '#ff5500',
-    accent2: '#00d2ff',
-    rows: 5,
-    cols: 14,
+    image: './assets/keyboards/apex-pro-mini.jpg',
   },
   {
     name: 'SteelSeries Apex Pro TKL',
     modelId: 'apex_pro_tkl',
     status: 'untested',
-    accent: '#ff6b1a',
-    accent2: '#f59e0b',
-    rows: 6,
-    cols: 17,
+    image: './assets/keyboards/apex-pro-tkl.jpg',
   },
   {
     name: 'Wooting 60HE+',
     modelId: 'apex_pro_mini',
     status: 'untested',
-    accent: '#facc15',
-    accent2: '#ff5500',
-    rows: 5,
-    cols: 14,
+    image: './assets/keyboards/wooting-60he.jpg',
   },
   {
     name: 'Keychron Q1 HE (VIA/QMK)',
     modelId: 'apex_pro_tkl',
     status: 'untested',
-    accent: '#00d2ff',
-    accent2: '#3b82f6',
-    rows: 6,
-    cols: 15,
+    image: './assets/keyboards/keychron-q1-he.jpg',
   },
   {
     name: 'VIA / Vial Custom QMK',
     modelId: 'apex_pro_tkl',
     status: 'untested',
-    accent: '#a855f7',
-    accent2: '#00d2ff',
-    rows: 5,
-    cols: 15,
+    image: './assets/keyboards/custom-qmk.jpg',
   },
 ];
 
@@ -1229,7 +1215,7 @@ function renderCarousel() {
     SHOWCASE_KEYBOARDS.forEach((kb, idx) => {
       const card = document.createElement('div');
       card.className = 'carousel-kb-card';
-      card.innerHTML = buildMiniKeyboardSvg(kb);
+      card.innerHTML = `<img src="${kb.image}" alt="${kb.name}" class="carousel-kb-img" draggable="false" />`;
       card.addEventListener('click', () => {
         if (idx === carouselIndex) {
           store.setModel(kb.modelId);
@@ -1348,6 +1334,7 @@ async function scanLandingUsbDevices() {
 if (btnLandingOpenApp) btnLandingOpenApp.addEventListener('click', enterConfigurator);
 if (btnHeroDemo) btnHeroDemo.addEventListener('click', enterConfigurator);
 if (btnBackHome) btnBackHome.addEventListener('click', showLanding);
+if (btnTopHome) btnTopHome.addEventListener('click', showLanding);
 if (btnHeroConnect) {
   btnHeroConnect.addEventListener('click', async () => {
     const bridgeUp = await hid.probeBridge();
