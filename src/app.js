@@ -1389,6 +1389,7 @@ liveKeyTestToggle.addEventListener('change', () => {
   store.state.liveKeyTest = liveKeyTestToggle.checked;
 });
 
+let metaReleaseTimer = null;
 window.addEventListener('keydown', (ev) => {
   // Prevent Spacebar from accidentally re-clicking a focused button (like Save to Keyboard) while testing keys
   if (ev.code === 'Space' && document.activeElement?.tagName === 'BUTTON') {
@@ -1399,6 +1400,15 @@ window.addEventListener('keydown', (ev) => {
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
   keyboardView.setKeyPressed(ev.code, true);
   visualizer.triggerKeyPress(true);
+
+  // Windows swallows keyup for MetaLeft/MetaRight when opening the Start menu — auto-clear cleanly
+  if (ev.code === 'MetaLeft' || ev.code === 'MetaRight') {
+    if (metaReleaseTimer) clearTimeout(metaReleaseTimer);
+    metaReleaseTimer = setTimeout(() => {
+      keyboardView.setKeyPressed(ev.code, false);
+      visualizer.triggerKeyPress(false);
+    }, 220);
+  }
 });
 
 window.addEventListener('keyup', (ev) => {
@@ -1407,17 +1417,15 @@ window.addEventListener('keyup', (ev) => {
   visualizer.triggerKeyPress(false);
 });
 
-// Clear stuck pressed keys when OS shortcuts (Win key, Win+Shift+S, Alt+Tab) steal window focus before keyup fires
-window.addEventListener('blur', () => {
+// Clear stuck pressed keys when OS shortcuts (Win key, Win+Shift+S, Alt+Tab) steal or return window focus
+const clearStuckKeys = () => {
   keyboardView.clearAllPressedKeys();
   visualizer.triggerKeyPress(false);
-});
-
+};
+window.addEventListener('blur', clearStuckKeys);
+window.addEventListener('focus', clearStuckKeys);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) {
-    keyboardView.clearAllPressedKeys();
-    visualizer.triggerKeyPress(false);
-  }
+  if (document.hidden) clearStuckKeys();
 });
 
 /* ==================== Landing Screen & 3D Rotating Carousel ==================== */
