@@ -705,13 +705,11 @@ html, body {
 }
 
 .keyboard-chassis.rgb-mode .keycap.omni.selected {
-  border-color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.72);
   box-shadow:
-    0 0 0 2px #ffffff,
-    0 0 14px rgba(255, 255, 255, 0.7),
+    0 0 0 1px rgba(255, 255, 255, 0.35),
     0 3px 0 #0b0d12,
-    inset 0 0 12px var(--key-rgb-soft, transparent);
-  transform: translateY(-1px);
+    inset 0 0 10px var(--key-rgb-soft, transparent);
   z-index: 4;
 }
 

@@ -1681,7 +1681,7 @@ async function scanLandingUsbDevices() {
       landingBridgePill.classList.remove('online');
       landingBridgeText.textContent = hid.isWebHidSupported
         ? 'WebHID Ready'
-        : 'Bridge Ready (Click Connect)';
+        : 'Firefox · Requires Bridge';
     }
     if (landingDetectedWrap) landingDetectedWrap.classList.add('hidden');
     return;
