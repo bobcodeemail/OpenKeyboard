@@ -47,10 +47,54 @@ if ($foundLegacy.Count -eq 0) {
     Fail "Found forbidden legacy files: $($foundLegacy -join ', ')"
 }
 
-# 4. Scan all JS files for await inside non-async methods (brace-depth check)
+# 4. Full JS lexical balance check ({}, (), []) + stray await inside sync methods across ALL src/**/*.js
+$lexCode = @'
+using System;
+using System.Collections.Generic;
+public static class JsBalanceChecker {
+    public static string Check(string src) {
+        var stack = new Stack<char>();
+        bool inLine = false, inBlock = false;
+        char quote = '\0';
+        int line = 1;
+        for (int i = 0; i < src.Length; i++) {
+            char c = src[i];
+            char next = (i + 1 < src.Length) ? src[i + 1] : '\0';
+            if (c == '\n') { line++; inLine = false; continue; }
+            if (inLine) continue;
+            if (inBlock) { if (c == '*' && next == '/') { inBlock = false; i++; } continue; }
+            if (quote != '\0') {
+                if (c == '\\') { i++; continue; }
+                if (c == quote) quote = '\0';
+                continue;
+            }
+            if (c == '/' && next == '/') { inLine = true; i++; continue; }
+            if (c == '/' && next == '*') { inBlock = true; i++; continue; }
+            if (c == '\'' || c == '"' || c == '`') { quote = c; continue; }
+            if (c == '{' || c == '(' || c == '[') stack.Push(c);
+            else if (c == '}' || c == ')' || c == ']') {
+                if (stack.Count == 0) return "Unexpected '" + c + "' at line " + line;
+                char top = stack.Pop();
+                if ((c == '}' && top != '{') || (c == ')' && top != '(') || (c == ']' && top != '['))
+                    return "Mismatched '" + c + "' for '" + top + "' at line " + line;
+            }
+        }
+        if (quote != '\0') return "Unclosed string literal (" + quote + ")";
+        if (stack.Count > 0) return "Unclosed '" + stack.Peek() + "' (missing closing bracket/brace)";
+        return "";
+    }
+}
+'@
+Add-Type -TypeDefinition $lexCode -ErrorAction SilentlyContinue
+
 $jsFiles = Get-ChildItem (Join-Path $Root "src") -Recurse -Filter "*.js"
+$balanceErrs = @()
 $badAwait = @()
 foreach ($f in $jsFiles) {
+    $rawJs = Get-Content $f.FullName -Raw
+    $err = [JsBalanceChecker]::Check($rawJs)
+    if ($err) { $balanceErrs += "$($f.Name): $err" }
+
     $lines = Get-Content $f.FullName
     $inSyncMethod = $false
     $braceDepth = 0
@@ -71,6 +115,11 @@ foreach ($f in $jsFiles) {
             if ($braceDepth -le 0) { $inSyncMethod = $false }
         }
     }
+}
+if ($balanceErrs.Count -eq 0) {
+    Pass "All $($jsFiles.Count) JS files have balanced braces/parens/brackets and strings"
+} else {
+    Fail "JS syntax/balance error: $($balanceErrs -join '; ')"
 }
 if ($badAwait.Count -eq 0) {
     Pass "Zero stray 'await' keywords inside synchronous JS methods ($($jsFiles.Count) files scanned)"

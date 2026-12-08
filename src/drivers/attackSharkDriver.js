@@ -229,6 +229,7 @@ export function buildRoyuanFlashPackets(omniKeys, profile, hidToSlotMap = null) 
       rtReleaseSlots[slot] = sens;
       modeSlots[slot] = cfg.rapidTrigger ? 0x80 : 0x00;
     }
+  }
   // Fallback when keymatrix wasn't read (e.g. Bridge transport):
   // actSlots/relSlots/rtPressSlots/rtReleaseSlots/modeSlots are already uniformly filled with the active key baseline across all 126 slots.
 
