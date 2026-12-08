@@ -19,20 +19,9 @@ Works directly in Chromium-based browsers (Chrome, Edge, Brave) over WebHID, and
 
 ## Supported keyboards
 
-Every keyboard is tagged **Verified** (tested on physical hardware) or **Testing** (protocol implemented, awaiting hardware confirmation). Close any existing vendor keyboard software before connecting so it doesn't hold the USB interface.
+View the live, searchable list of **Verified** and **Testing** keyboards (with VID:PID and capabilities) on **[openkeyboard.app/#/devices](https://openkeyboard.app/#/devices)**.
 
-| Keyboard / Protocol | Driver | Status | Capabilities |
-| --- | --- | --- | --- |
-| SteelSeries Apex Pro Mini Wired (`1038:161E`) | `steelseries` | Verified | Actuation (`0.1–4.0 mm`), Rapid Trigger, Rapid Tap (SOCD), onboard Config 1–5 read/write, static per-key lighting |
-| SteelSeries Apex Pro Mini Wireless / TKL 2023 / Gen 3 | `steelseries` | Testing | CRC32-verified read-modify-write onboard flash |
-| Attack Shark / ROYUAN (`3151:*` — X68 HE, X68 Pro HE, R82 HE, X85 Pro, K86) | `royuan` | Testing | Live `0x8A` keymatrix mapping, actuation (`0.1–3.5 mm`), release travel, Rapid Trigger, static/breathe/wave lighting |
-| Razer (`1532:*` — Huntsman V3 Pro / TKL / Mini, Huntsman Mini Analog) | `razer` | Testing | 90-byte Chroma lighting (static, breathing, wave, brightness) |
-| VIA / Vial / QMK (`UsagePage 0xFF60 / 0x61`) | `via` | Testing | Keymaps & layers, protocol probe |
-| Wooting 60HE / 60HE+ / 80HE / Two HE (`31E3:*`) | `wooting` | Testing | Detection & community testing |
-
-*Note: Animated RGB effects require the OpenKeyboard Bridge desktop helper to run in the background. Static lighting works directly over WebHID.*
-
-If you test a **Testing** board, click **Verify / Report** in the top bar to open a pre-filled GitHub issue with your VID:PID and results.
+Close any existing vendor keyboard software before connecting so it doesn't hold the USB interface. If you test a **Testing** board, click **Verify / Report** in the top bar to open a pre-filled GitHub issue with your VID:PID and results.
 
 ## OpenKeyboard Bridge
 
