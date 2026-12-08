@@ -25,6 +25,7 @@ import {
   ROYUAN_VID,
   ROYUAN_USAGE_PAGE,
   buildRoyuanIdentifyPacket,
+  buildRoyuanKeymatrixReadPacket,
   buildRoyuanFlashPackets,
   buildRoyuanLedPacket,
 } from '../drivers/attackSharkDriver.js';
@@ -910,6 +911,52 @@ export class SteelSeriesHidDriver {
     });
   }
 
+  async readRoyuanKeymatrix() {
+    if (!this.isConnected || this.activeDriver !== 'royuan' || this.transport !== 'webhid' || !this.device) {
+      return null;
+    }
+    try {
+      const full = new Uint8Array(8 * 64);
+      for (let page = 0; page < 8; page++) {
+        const req = buildRoyuanKeymatrixReadPacket(page, 0);
+        await this.device.sendFeatureReport(this.reportId, req);
+        await new Promise((r) => setTimeout(r, 12));
+        const view = await this.device.receiveFeatureReport(this.reportId);
+        const bytes = new Uint8Array(view.buffer);
+        // Strip leading reportId byte if browser includes it (65B -> 64B)
+        const payload = bytes.length === 65 ? bytes.subarray(1, 65) : bytes.subarray(0, 64);
+        full.set(payload, page * 64);
+      }
+
+      const hidToSlot = new Map();
+      for (let slot = 0; slot < 126; slot++) {
+        const off = slot * 4;
+        const b0 = full[off];
+        const b1 = full[off + 1];
+        const b2 = full[off + 2];
+        // Standard ROYUAN key entry: type 0x00 with HID usage in byte 2 (or modifier bitmask in byte 1)
+        if (b0 === 0x00 && b2 >= 0x04 && b2 <= 0x65) {
+          if (!hidToSlot.has(b2)) hidToSlot.set(b2, slot);
+        } else if (b0 === 0x00 && b2 === 0x00 && b1 !== 0x00) {
+          // Modifier keys: bit0=LCtrl(E0)..bit7=RWin(E7)
+          for (let bit = 0; bit < 8; bit++) {
+            if (b1 & (1 << bit)) {
+              const modHid = 0xe0 + bit;
+              if (!hidToSlot.has(modHid)) hidToSlot.set(modHid, slot);
+            }
+          }
+        }
+      }
+      if (hidToSlot.size > 10) {
+        this.log('rx', `Mapped ${hidToSlot.size} physical keys from Attack Shark keymatrix (0x8A)!`);
+        return hidToSlot;
+      }
+    } catch (err) {
+      this.log('warn', `Attack Shark keymatrix read skipped (${err.message}); using global fallback.`);
+    }
+    return null;
+  }
+
   async flashProfile(modelId, profile, liveColorMap = null) {
     const modeLabel =
       this.transport === 'bridge'
@@ -920,7 +967,8 @@ export class SteelSeriesHidDriver {
 
     // Attack Shark / ROYUAN (VID 0x3151, UsagePage 0xFFFF) 64B Feature Report flash path
     if (this.isConnected && this.activeDriver === 'royuan') {
-      const packets = buildRoyuanFlashPackets(getOmniKeys(modelId), profile);
+      const hidToSlot = await this.readRoyuanKeymatrix();
+      const packets = buildRoyuanFlashPackets(getOmniKeys(modelId), profile, hidToSlot);
       this.log('info', `Flashing Attack Shark / ROYUAN profile "${profile.name}" (${packets.length} Feature frames via ${modeLabel})...`);
       for (const pkt of packets) {
         await this.sendRawPacket(pkt.data, pkt.label, {

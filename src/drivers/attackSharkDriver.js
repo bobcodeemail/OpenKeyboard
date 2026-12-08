@@ -16,6 +16,7 @@ export const ROYUAN_USAGE_PAGE = 0xffff;
 export const ROYUAN_CMD = {
   SET_LEDPARAM: 0x07,
   GET_LEDPARAM: 0x87,
+  GET_KEYMATRIX: 0x8a,
   IDENTIFY: 0x8f,
   GET_REVISION: 0x80,
   SET_MAGNETIC: 0x65,
@@ -53,20 +54,40 @@ export function buildRoyuanIdentifyPacket() {
   return applyBit7Checksum(buf);
 }
 
+export function buildRoyuanKeymatrixReadPacket(page = 0, profile = 0) {
+  const buf = new Uint8Array(64);
+  buf[0] = ROYUAN_CMD.GET_KEYMATRIX;
+  buf[1] = profile & 0xff;
+  buf[2] = 0xff;
+  buf[3] = page & 0xff;
+  buf[4] = 0x00;
+  return applyBit7Checksum(buf);
+}
+
 /**
  * Convert mm (0.1..4.0) to ROYUAN gen2 v3.00+ u16 count (0.01 mm units: 0.2mm -> 20, 1.8mm -> 180).
+ * Clamped to X68 HE safe firmware range (10..350 => 0.10mm..3.50mm).
  */
 function mmToRoyuanUnits(mm) {
-  const clamped = Math.max(0.1, Math.min(4.0, Number(mm) || 1.8));
+  const clamped = Math.max(0.1, Math.min(3.5, Number(mm) || 1.8));
   return Math.round(clamped * 100);
 }
 
 /**
- * Build paged 0x65 write-all packets for a 128-slot u16 magnetic column (5 pages: 28+28+28+28+16 values).
+ * Build paged 0x65 write-all packets for a 126-slot u16 magnetic column (252 bytes -> 5 pages: 56,56,56,56,28).
+ * Waits 30ms between pages and 320ms after the final page so the RY5088 MCU commits to flash.
  */
-function buildMagneticU16ColumnPackets(subop, values128, labelPrefix) {
+function buildMagneticU16ColumnPackets(subop, values126, labelPrefix) {
   const packets = [];
-  const totalPages = 5;
+  const totalBytes = 126 * 2; // 252 bytes
+  const raw = new Uint8Array(totalBytes);
+  for (let i = 0; i < 126; i++) {
+    const val = values126[i] ?? 180;
+    raw[i * 2] = val & 0xff;
+    raw[i * 2 + 1] = (val >>> 8) & 0xff;
+  }
+
+  const totalPages = Math.ceil(totalBytes / 56); // 5 pages
   for (let page = 0; page < totalPages; page++) {
     const buf = new Uint8Array(64);
     const isLast = page === totalPages - 1 ? 1 : 0;
@@ -77,20 +98,16 @@ function buildMagneticU16ColumnPackets(subop, values128, labelPrefix) {
     buf[4] = isLast;
     applyBit7Checksum(buf);
 
-    const startSlot = page * 28;
-    const count = isLast ? 16 : 28;
-    for (let i = 0; i < count; i++) {
-      const val = values128[startSlot + i] ?? 180;
-      buf[8 + i * 2] = val & 0xff;
-      buf[9 + i * 2] = (val >>> 8) & 0xff;
-    }
+    const start = page * 56;
+    const chunk = raw.subarray(start, Math.min(start + 56, totalBytes));
+    buf.set(chunk, 8);
 
     packets.push({
       label: `${labelPrefix} (0x65 subop=${subop} page ${page + 1}/${totalPages})`,
       data: buf,
       forceFeature: true,
       targetLength: 65,
-      delayAfterMs: 20,
+      delayAfterMs: isLast ? 320 : 35,
       silent: page > 0 && page < totalPages - 1,
     });
   }
@@ -98,11 +115,11 @@ function buildMagneticU16ColumnPackets(subop, values128, labelPrefix) {
 }
 
 /**
- * Build paged 0x65 write-all packets for a 128-slot u8 magnetic column (3 pages: 56+56+16 bytes).
+ * Build paged 0x65 write-all packets for a 126-slot u8 magnetic column (126 bytes -> 3 pages: 56,56,14).
  */
-function buildMagneticU8ColumnPackets(subop, values128, labelPrefix) {
+function buildMagneticU8ColumnPackets(subop, values126, labelPrefix) {
   const packets = [];
-  const totalPages = 3;
+  const totalPages = Math.ceil(126 / 56); // 3 pages
   for (let page = 0; page < totalPages; page++) {
     const buf = new Uint8Array(64);
     const isLast = page === totalPages - 1 ? 1 : 0;
@@ -113,10 +130,10 @@ function buildMagneticU8ColumnPackets(subop, values128, labelPrefix) {
     buf[4] = isLast;
     applyBit7Checksum(buf);
 
-    const startSlot = page * 56;
-    const count = isLast ? 16 : 56;
+    const start = page * 56;
+    const count = Math.min(56, 126 - start);
     for (let i = 0; i < count; i++) {
-      buf[8 + i] = (values128[startSlot + i] ?? 0) & 0xff;
+      buf[8 + i] = (values126[start + i] ?? 0) & 0xff;
     }
 
     packets.push({
@@ -124,7 +141,7 @@ function buildMagneticU8ColumnPackets(subop, values128, labelPrefix) {
       data: buf,
       forceFeature: true,
       targetLength: 65,
-      delayAfterMs: 20,
+      delayAfterMs: isLast ? 320 : 35,
       silent: page === 1,
     });
   }
@@ -179,31 +196,58 @@ export function buildRoyuanLedPacket(profile) {
 
 /**
  * Build full Attack Shark / ROYUAN magnetic switch + lighting flash sequence.
+ * If hidToSlotMap (from GET_KEYMATRIX 0x8A) is provided, maps every UI keycode
+ * to its exact physical slot in the 21x6 (126-slot) matrix!
  */
-export function buildRoyuanFlashPackets(omniKeys, profile) {
-  const defaultAct = mmToRoyuanUnits(profile.defaults?.actuation ?? 1.8);
-  const defaultRtOn = Boolean(profile.defaults?.rapidTrigger);
-  const defaultRtSens = mmToRoyuanUnits(profile.defaults?.rtSensitivity ?? 0.2);
+export function buildRoyuanFlashPackets(omniKeys, profile, hidToSlotMap = null) {
+  // Determine sensible fallback from KeyW or defaults so unmapped slots match the user's intent
+  const sampleCfg = profile.keys?.KeyW || profile.defaults || {};
+  const defaultAct = mmToRoyuanUnits(sampleCfg.actuation ?? 1.8);
+  const defaultRel = Math.max(10, defaultAct - 10);
+  const defaultRtOn = Boolean(sampleCfg.rapidTrigger);
+  const defaultRtSens = Math.max(1, mmToRoyuanUnits(sampleCfg.rtSensitivity ?? 0.2));
 
-  const actSlots = new Uint16Array(128).fill(defaultAct);
-  const rtPressSlots = new Uint16Array(128).fill(defaultRtSens);
-  const rtReleaseSlots = new Uint16Array(128).fill(defaultRtSens);
-  const modeSlots = new Uint8Array(128).fill(defaultRtOn ? 0x80 : 0x00);
+  const actSlots = new Uint16Array(126).fill(defaultAct);
+  const relSlots = new Uint16Array(126).fill(defaultRel);
+  const rtPressSlots = new Uint16Array(126).fill(defaultRtSens);
+  const rtReleaseSlots = new Uint16Array(126).fill(defaultRtSens);
+  const modeSlots = new Uint8Array(126).fill(defaultRtOn ? 0x80 : 0x00);
 
-  // Fill matrix slots from active profile keys (mapped sequentially across active keys)
-  for (let i = 0; i < Math.min(omniKeys.length, 128); i++) {
-    const keyDef = omniKeys[i];
-    const cfg = profile.keys[keyDef.code] || profile.defaults;
-    if (!cfg) continue;
-    actSlots[i] = mmToRoyuanUnits(cfg.actuation);
-    const sens = mmToRoyuanUnits(cfg.rtSensitivity ?? 0.2);
-    rtPressSlots[i] = sens;
-    rtReleaseSlots[i] = sens;
-    modeSlots[i] = cfg.rapidTrigger ? 0x80 : 0x00;
+  if (hidToSlotMap && hidToSlotMap.size > 0) {
+    // Exact per-key mapping via live keyboard keymatrix (0x8A)
+    for (const keyDef of omniKeys) {
+      const slot = hidToSlotMap.get(keyDef.hid);
+      if (slot == null || slot < 0 || slot >= 126) continue;
+      const cfg = profile.keys[keyDef.code] || profile.defaults;
+      if (!cfg) continue;
+      const act = mmToRoyuanUnits(cfg.actuation);
+      const rel = Math.max(10, act - 10);
+      const sens = Math.max(1, mmToRoyuanUnits(cfg.rtSensitivity ?? 0.2));
+      actSlots[slot] = act;
+      relSlots[slot] = rel;
+      rtPressSlots[slot] = sens;
+      rtReleaseSlots[slot] = sens;
+      modeSlots[slot] = cfg.rapidTrigger ? 0x80 : 0x00;
+    }
+  } else {
+    // Fallback when keymatrix wasn't read: apply each key's config across all 126 slots using KeyW/selected baseline
+    for (let i = 0; i < Math.min(omniKeys.length, 126); i++) {
+      const keyDef = omniKeys[i];
+      const cfg = profile.keys[keyDef.code] || profile.defaults;
+      if (!cfg) continue;
+      const act = mmToRoyuanUnits(cfg.actuation);
+      actSlots[i] = act;
+      relSlots[i] = Math.max(10, act - 10);
+      const sens = Math.max(1, mmToRoyuanUnits(cfg.rtSensitivity ?? 0.2));
+      rtPressSlots[i] = sens;
+      rtReleaseSlots[i] = sens;
+      modeSlots[i] = cfg.rapidTrigger ? 0x80 : 0x00;
+    }
   }
 
   return [
     ...buildMagneticU16ColumnPackets(ROYUAN_MAG_SUBOP.ACTUATION_TRAVEL, actSlots, 'Attack Shark Actuation'),
+    ...buildMagneticU16ColumnPackets(ROYUAN_MAG_SUBOP.RELEASE_TRAVEL, relSlots, 'Attack Shark Release'),
     ...buildMagneticU16ColumnPackets(ROYUAN_MAG_SUBOP.RT_PRESS_STEP, rtPressSlots, 'Attack Shark RT Press'),
     ...buildMagneticU16ColumnPackets(ROYUAN_MAG_SUBOP.RT_RELEASE_STEP, rtReleaseSlots, 'Attack Shark RT Release'),
     ...buildMagneticU8ColumnPackets(ROYUAN_MAG_SUBOP.KEY_MODE, modeSlots, 'Attack Shark RT Mode'),
