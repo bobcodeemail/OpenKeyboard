@@ -159,6 +159,18 @@ export class AppStore {
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (!parsed.profiles || !Array.isArray(parsed.profiles)) return null;
+      const legacyNameMap = {
+        'FPS Comp': 'Tactical FPS',
+        'Rapid osu!': 'Rhythm / Rapid',
+        'Typing': 'Everyday Typing',
+        'Config 4': 'Custom 1',
+        'Config 5': 'Custom 2',
+      };
+      for (const prof of parsed.profiles) {
+        if (prof && legacyNameMap[prof.name]) {
+          prof.name = legacyNameMap[prof.name];
+        }
+      }
       return {
         modelId: parsed.modelId || 'apex_pro_mini',
         activeKeyboardName: parsed.activeKeyboardName || '',
