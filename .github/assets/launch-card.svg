@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="520" height="108" viewBox="0 0 520 108" fill="none">
-  <rect x="1" y="1" width="518" height="106" rx="14" fill="#0B0D12" stroke="url(#borderGrad)" stroke-width="1.5" />
-  <rect x="1" y="1" width="518" height="106" rx="14" fill="url(#glow)" />
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="108" viewBox="0 0 560 108" fill="none">
+  <rect x="1" y="1" width="558" height="106" rx="14" fill="#0B0D12" stroke="url(#borderGrad)" stroke-width="1.5" />
+  <rect x="1" y="1" width="558" height="106" rx="14" fill="url(#glow)" />
 
   <!-- 60% Keyboard Logo Icon -->
-  <g transform="translate(24, 28)">
+  <g transform="translate(22, 28)">
     <rect x="1" y="1" width="82" height="50" rx="8" fill="#0F1219" stroke="url(#kbGrad)" stroke-width="2" />
     <g fill="#262C3B">
       <rect x="7" y="7" width="4.4" height="5" rx="1" /><rect x="12.6" y="7" width="4.4" height="5" rx="1" /><rect x="18.2" y="7" width="4.4" height="5" rx="1" /><rect x="23.8" y="7" width="4.4" height="5" rx="1" /><rect x="29.4" y="7" width="4.4" height="5" rx="1" /><rect x="35" y="7" width="4.4" height="5" rx="1" /><rect x="40.6" y="7" width="4.4" height="5" rx="1" /><rect x="46.2" y="7" width="4.4" height="5" rx="1" /><rect x="51.8" y="7" width="4.4" height="5" rx="1" /><rect x="57.4" y="7" width="4.4" height="5" rx="1" /><rect x="63" y="7" width="4.4" height="5" rx="1" /><rect x="68.6" y="7" width="8.4" height="5" rx="1" />
@@ -21,15 +21,15 @@
   </g>
 
   <!-- Text -->
-  <text x="128" y="47" fill="#F3F5F8" font-family="Inter, -apple-system, Segoe UI, sans-serif" font-size="19" font-weight="700" letter-spacing="-0.3">Open OpenKeyboard</text>
-  <text x="128" y="69" fill="#9AA3B2" font-family="Inter, -apple-system, Segoe UI, sans-serif" font-size="13">openkeyboard.app · Configure right in your browser</text>
+  <text x="124" y="47" fill="#F3F5F8" font-family="Inter, -apple-system, Segoe UI, sans-serif" font-size="18.5" font-weight="700" letter-spacing="-0.3">Launch OpenKeyboard</text>
+  <text x="124" y="69" fill="#9AA3B2" font-family="Inter, -apple-system, Segoe UI, sans-serif" font-size="12.5">openkeyboard.app · Browser configurator</text>
 
   <!-- Orange CTA Pill -->
-  <rect x="386" y="36" width="110" height="36" rx="9" fill="url(#btnGrad)" />
-  <text x="441" y="59" text-anchor="middle" fill="#0B0C0E" font-family="Inter, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700">Launch →</text>
+  <rect x="430" y="36" width="108" height="36" rx="9" fill="url(#btnGrad)" />
+  <text x="484" y="59" text-anchor="middle" fill="#0B0C0E" font-family="Inter, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700">Open App →</text>
 
   <defs>
-    <linearGradient id="borderGrad" x1="0" y1="0" x2="520" y2="108" gradientUnits="userSpaceOnUse">
+    <linearGradient id="borderGrad" x1="0" y1="0" x2="560" y2="108" gradientUnits="userSpaceOnUse">
       <stop stop-color="#FF6B1A" stop-opacity="0.55" />
       <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.12" />
     </linearGradient>
@@ -41,7 +41,7 @@
       <stop stop-color="#FF7426" />
       <stop offset="1" stop-color="#D97706" />
     </linearGradient>
-    <linearGradient id="btnGrad" x1="386" y1="36" x2="496" y2="72" gradientUnits="userSpaceOnUse">
+    <linearGradient id="btnGrad" x1="430" y1="36" x2="538" y2="72" gradientUnits="userSpaceOnUse">
       <stop stop-color="#FF7426" />
       <stop offset="1" stop-color="#FF5500" />
     </linearGradient>

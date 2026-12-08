@@ -598,24 +598,6 @@ export class SteelSeriesHidDriver {
   buildActuationPackets(modelId, profile, liveColorMap = null, baseBlob = null) {
     const omniKeys = getOmniKeys(modelId);
     const packets = [];
-    // Razer (VID 0x1532) 90B Feature Report lighting flash path
-    if (this.isConnected && this.activeDriver === 'razer') {
-      const packets = buildRazerFlashPackets(profile);
-      this.log('info', `Flashing Razer profile "${profile.name}" (${packets.length} Feature frames via ${modeLabel})...`);
-      for (const pkt of packets) {
-        await this.sendRawPacket(pkt.data, pkt.label, {
-          forceFeature: true,
-          targetLength: 91,
-          silent: pkt.silent,
-        });
-        if (pkt.delayAfterMs) {
-          await new Promise((r) => setTimeout(r, pkt.delayAfterMs));
-        }
-      }
-      this.log('info', `Razer profile "${profile.name}" applied via ${modeLabel}.`);
-      return { packetCount: packets.length, simulated: false, modeLabel };
-    }
-
     const slotIndex = Math.max(0, Math.min(4, profile.slot || 0));
     const slotByte = (0x80 + slotIndex) & 0xff;
 
