@@ -941,7 +941,7 @@ namespace OpenKeyboard
 
         private const string StartupRegKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string AppName = "OpenKeyboard";
-        public const string CurrentVersion = "0.9.5";
+        public const string CurrentVersion = "0.9.6";
         public const string WebAppUrl = "https://openkeyboard.app/";
         private const string VersionManifestUrl = "https://raw.githubusercontent.com/bobcodeemail/OpenKeyboard/main/version.json";
         private const string LatestReleaseApi = "https://api.github.com/repos/bobcodeemail/OpenKeyboard/releases/latest";
@@ -1519,12 +1519,7 @@ namespace OpenKeyboard
                     }
                 };
 
-                bool minimized = args != null && Array.Exists(args, a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
-                if (!minimized)
-                {
-                    popup.OpenBrowser();
-                }
-
+                // Start silently in the system tray (user can open https://openkeyboard.app/ from the tray popup/menu anytime)
                 Application.Run();
             }
         }
