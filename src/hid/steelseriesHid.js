@@ -885,6 +885,7 @@ export class SteelSeriesHidDriver {
   }
 
   async sendLiveActuationOnly(modelId, profile) {
+    if (this.activeDriver !== 'steelseries') return null;
     const rtSensLive = buildLiveRtSensitivityFrame(modelId, profile);
     return this.sendRawPacket(rtSensLive, 'Live RT Sensitivity (0x38 0x65)', {
       forceFeature: true,

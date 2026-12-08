@@ -184,20 +184,23 @@ function scheduleLiveActuation() {
 }
 
 function renderActuationTab(cfg, scopeLabel) {
+  const tierLabel = (mm) =>
+    mm <= 0.4 ? 'Hair-Trigger Esports' : mm <= 1.5 ? 'Fast Gaming' : mm <= 2.4 ? 'Balanced' : 'Deep Anti-Mistype';
+
   deckPrimary.innerHTML = `
     <div class="panel-header">
       <div>
         <h2 class="panel-title">Actuation Point</h2>
         <p class="panel-subtitle">Adjust how far down a key travels before registering · <strong>${scopeLabel}</strong></p>
       </div>
-      <span class="value-badge">${cfg.actuation.toFixed(1)} mm</span>
+      <span id="actValBadge" class="value-badge">${cfg.actuation.toFixed(1)} mm</span>
     </div>
 
     <div class="control-card">
       <div class="control-row">
-        <span class="micro-label">OMNIPOINT MAGNETIC DEPTH (0.1 MM – 4.0 MM)</span>
-        <span class="mono" style="font-size:11px; color:var(--text-secondary)">
-          ${cfg.actuation <= 0.4 ? 'Hair-Trigger Esports' : cfg.actuation <= 1.5 ? 'Fast Gaming' : cfg.actuation <= 2.4 ? 'Balanced' : 'Deep Anti-Mistype'}
+        <span class="micro-label">MAGNETIC ACTUATION DEPTH (0.1 MM – 4.0 MM)</span>
+        <span id="actTierLabel" class="mono" style="font-size:11px; color:var(--text-secondary)">
+          ${tierLabel(cfg.actuation)}
         </span>
       </div>
 
@@ -228,9 +231,27 @@ function renderActuationTab(cfg, scopeLabel) {
   `;
 
   const slider = document.getElementById('actuationSlider');
+  const actValBadge = document.getElementById('actValBadge');
+  const actTierLabel = document.getElementById('actTierLabel');
+
   slider.addEventListener('input', () => {
-    store.updateSelectedKeys({ actuation: parseFloat(slider.value) });
+    const val = parseFloat(slider.value);
+    // Update state without tearing down the DOM slider while dragging!
+    store.updateSelectedKeys({ actuation: val }, true);
+    if (actValBadge) actValBadge.textContent = `${val.toFixed(1)} mm`;
+    if (actTierLabel) actTierLabel.textContent = tierLabel(val);
+    dirtyDot.classList.remove('hidden');
+    deckPrimary.querySelectorAll('[data-act-preset]').forEach((b) => {
+      b.classList.toggle('active', Math.abs(parseFloat(b.dataset.actPreset) - val) < 0.05);
+    });
+    keyboardView.updateKeys();
+    keyboardView.updateOled();
+    visualizer.setConfig(store.getTargetConfig());
     scheduleLiveActuation();
+  });
+
+  slider.addEventListener('change', () => {
+    store.persist();
   });
 
   deckPrimary.querySelectorAll('[data-act-preset]').forEach((btn) => {
@@ -252,7 +273,7 @@ function renderRapidTriggerTab(cfg, scopeLabel) {
         <h2 class="panel-title">Rapid Trigger</h2>
         <p class="panel-subtitle">Eliminate fixed reset delay for instant counter-strafing · <strong>${scopeLabel}</strong></p>
       </div>
-      <span class="value-badge cyan">${cfg.rapidTrigger ? `${cfg.rtSensitivity.toFixed(2)} mm` : 'OFF'}</span>
+      <span id="rtValBadge" class="value-badge cyan">${cfg.rapidTrigger ? `${cfg.rtSensitivity.toFixed(2)} mm` : 'OFF'}</span>
     </div>
 
     <div class="control-card">
@@ -268,7 +289,7 @@ function renderRapidTriggerTab(cfg, scopeLabel) {
     <div class="control-card" style="${cfg.rapidTrigger ? '' : 'opacity:0.45; pointer-events:none;'}">
       <div class="control-row">
         <span class="micro-label">RAPID TRIGGER SENSITIVITY (UP / DOWN TRAVEL)</span>
-        <span class="mono" style="color:var(--cyan); font-weight:700;">${cfg.rtSensitivity.toFixed(2)} mm</span>
+        <span id="rtSensText" class="mono" style="color:var(--cyan); font-weight:700;">${cfg.rtSensitivity.toFixed(2)} mm</span>
       </div>
 
       <input id="rtSensSlider" type="range" min="0.1" max="2.0" step="0.05" value="${cfg.rtSensitivity.toFixed(2)}" class="range-slider cyan" />
@@ -291,9 +312,19 @@ function renderRapidTriggerTab(cfg, scopeLabel) {
   });
 
   const sensSlider = document.getElementById('rtSensSlider');
+  const rtValBadge = document.getElementById('rtValBadge');
+  const rtSensText = document.getElementById('rtSensText');
   sensSlider.addEventListener('input', () => {
     const val = parseFloat(sensSlider.value);
-    store.updateSelectedKeys({ rtSensitivity: val, rtReleaseSensitivity: val });
+    store.updateSelectedKeys({ rtSensitivity: val, rtReleaseSensitivity: val }, true);
+    if (rtValBadge && cfg.rapidTrigger) rtValBadge.textContent = `${val.toFixed(2)} mm`;
+    if (rtSensText) rtSensText.textContent = `${val.toFixed(2)} mm`;
+    dirtyDot.classList.remove('hidden');
+    keyboardView.updateKeys();
+    visualizer.setConfig(store.getTargetConfig());
+  });
+  sensSlider.addEventListener('change', () => {
+    store.persist();
   });
 
   document.getElementById('rtContBtn').addEventListener('click', () => {
@@ -521,13 +552,13 @@ function renderRgbTab(cfg, scopeLabel) {
     <div class="control-card">
       <div class="control-row">
         <span class="micro-label">BRIGHTNESS</span>
-        <span class="mono" style="font-size:11.5px; color:var(--text-primary);">${rgb.brightness}%</span>
+        <span id="rgbBrightVal" class="mono" style="font-size:11.5px; color:var(--text-primary);">${rgb.brightness}%</span>
       </div>
       <input id="rgbBrightSlider" type="range" min="0" max="100" step="5" value="${rgb.brightness}" class="range-slider" />
 
       <div class="control-row" style="margin-top:4px;">
         <span class="micro-label">ANIMATION SPEED</span>
-        <span class="mono" style="font-size:11.5px; color:var(--text-primary);">${rgb.speed}%</span>
+        <span id="rgbSpeedVal" class="mono" style="font-size:11.5px; color:var(--text-primary);">${rgb.speed}%</span>
       </div>
       <input id="rgbSpeedSlider" type="range" min="10" max="100" step="5" value="${rgb.speed}" class="range-slider cyan" />
 
@@ -545,9 +576,12 @@ function renderRgbTab(cfg, scopeLabel) {
 
   const colorPicker = document.getElementById('rgbColorPicker');
   colorPicker.addEventListener('input', () => {
-    store.updateSelectedKeys({ color: colorPicker.value });
-    store.updateRgb({ primaryColor: colorPicker.value });
+    store.updateSelectedKeys({ color: colorPicker.value }, true);
+    store.updateRgb({ primaryColor: colorPicker.value }, true);
+    dirtyDot.classList.remove('hidden');
+    keyboardView.updateKeys();
   });
+  colorPicker.addEventListener('change', () => store.persist());
 
   deckPrimary.querySelectorAll('[data-swatch]').forEach((sw) => {
     sw.addEventListener('click', () => {
@@ -564,14 +598,25 @@ function renderRgbTab(cfg, scopeLabel) {
   });
 
   const brightSlider = document.getElementById('rgbBrightSlider');
+  const rgbBrightVal = document.getElementById('rgbBrightVal');
   brightSlider.addEventListener('input', () => {
-    store.updateRgb({ brightness: parseInt(brightSlider.value, 10) });
+    const v = parseInt(brightSlider.value, 10);
+    store.updateRgb({ brightness: v }, true);
+    if (rgbBrightVal) rgbBrightVal.textContent = `${v}%`;
+    dirtyDot.classList.remove('hidden');
+    keyboardView.updateKeys();
   });
+  brightSlider.addEventListener('change', () => store.persist());
 
   const speedSlider = document.getElementById('rgbSpeedSlider');
+  const rgbSpeedVal = document.getElementById('rgbSpeedVal');
   speedSlider.addEventListener('input', () => {
-    store.updateRgb({ speed: parseInt(speedSlider.value, 10) });
+    const v = parseInt(speedSlider.value, 10);
+    store.updateRgb({ speed: v }, true);
+    if (rgbSpeedVal) rgbSpeedVal.textContent = `${v}%`;
+    dirtyDot.classList.remove('hidden');
   });
+  speedSlider.addEventListener('change', () => store.persist());
 
   document.getElementById('btnSendRgbLive').addEventListener('click', async () => {
     try {

@@ -236,10 +236,10 @@ export class AppStore {
     }
   }
 
-  updateRgb(patch) {
+  updateRgb(patch, silent = false) {
     this.activeProfile.rgb = { ...this.activeProfile.rgb, ...patch };
     this.state.dirty = true;
-    this.emit();
+    if (!silent) this.emit();
   }
 
   setAllKeyColors(hexColor) {
@@ -300,7 +300,7 @@ export class AppStore {
     this.emit();
   }
 
-  updateSelectedKeys(patch) {
+  updateSelectedKeys(patch, silent = false) {
     const profile = this.activeProfile;
     const targets =
       this.state.selectedKeys.length > 0
@@ -312,7 +312,7 @@ export class AppStore {
       profile.keys[code] = { ...current, ...patch };
     }
     this.state.dirty = true;
-    this.emit();
+    if (!silent) this.emit();
   }
 
   getTargetConfig() {
