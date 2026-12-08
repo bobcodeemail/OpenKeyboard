@@ -714,31 +714,45 @@ function renderRgbTab(cfg, scopeLabel) {
   });
 }
 
+let selectedViaLayer = 0;
+let selectedViaKeycode = 0x0004; // KC_A
+let selectedViaCat = 'all';
+
+function categorizeKeycode(k) {
+  const c = k.code;
+  if (c >= 0x0004 && c <= 0x001d) return 'letters';
+  if (c >= 0x001e && c <= 0x0027) return 'numbers';
+  if (c >= 0x003a && c <= 0x0045) return 'function';
+  if (c >= 0x00e0 && c <= 0x00e7) return 'modifiers';
+  if (c >= 0x0049 && c <= 0x0052) return 'navigation';
+  return 'special';
+}
+
 function renderKeymapTab(scopeLabel) {
   const isVia = hid.isConnected && hid.activeDriver === 'via';
-  const keyOptions = QMK_KEYCODES.map(
-    (k) => `<option value="${k.code}">0x${k.code.toString(16).padStart(4, '0').toUpperCase()} — ${k.label}</option>`
-  ).join('');
+  const activeKcObj = QMK_KEYCODES.find((k) => k.code === selectedViaKeycode) || QMK_KEYCODES[0];
 
   deckPrimary.innerHTML = `
     <div class="panel-header">
       <div>
         <h2 class="panel-title">Keymap &amp; Layers (VIA / QMK)</h2>
-        <p class="panel-subtitle">Remap keys live on VIA / Vial / QMK keyboards (1,500+ boards) · <strong>${scopeLabel}</strong></p>
+        <p class="panel-subtitle">Remap keys live on VIA / Vial / QMK keyboards · <strong>${scopeLabel}</strong></p>
       </div>
       <button id="btnProbeVia" class="btn btn-secondary">Probe VIA Info</button>
     </div>
 
     <div class="control-card">
-      <div class="control-row" style="flex-wrap:wrap;">
+      <div class="control-row" style="flex-wrap:wrap; gap:10px;">
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <span class="micro-label" style="margin-right:4px;">LAYER</span>
+          ${[0, 1, 2, 3]
+            .map(
+              (l) =>
+                `<button class="chip-btn ${selectedViaLayer === l ? 'active' : ''}" data-via-layer="${l}">Layer ${l}${l === 0 ? ' (Base)' : l === 1 ? ' (Fn)' : ''}</button>`
+            )
+            .join('')}
+        </div>
         <div style="display:flex; align-items:center; gap:8px;">
-          <label class="micro-label" for="viaLayerSel">LAYER</label>
-          <select id="viaLayerSel" class="select-pill">
-            <option value="0">Layer 0 (Base)</option>
-            <option value="1">Layer 1 (Fn)</option>
-            <option value="2">Layer 2</option>
-            <option value="3">Layer 3</option>
-          </select>
           <label class="micro-label" for="viaRowInp">ROW</label>
           <input id="viaRowInp" type="number" min="0" max="15" value="0" class="select-pill" style="width:54px;" />
           <label class="micro-label" for="viaColInp">COL</label>
@@ -746,19 +760,90 @@ function renderKeymapTab(scopeLabel) {
         </div>
       </div>
 
-      <div class="control-row" style="flex-wrap:wrap; margin-top:4px;">
-        <select id="viaKeycodeSel" class="select-pill" style="flex:1;">${keyOptions}</select>
+      <div class="control-row" style="flex-wrap:wrap; gap:8px; margin-top:4px;">
+        <div class="preset-strip" id="viaCatTabs">
+          ${[
+            { id: 'all', label: 'All' },
+            { id: 'letters', label: 'Letters' },
+            { id: 'numbers', label: 'Numbers' },
+            { id: 'modifiers', label: 'Modifiers' },
+            { id: 'navigation', label: 'Nav & Arrows' },
+            { id: 'function', label: 'F-Keys' },
+            { id: 'special', label: 'Special' },
+          ]
+            .map((cat) => `<button class="chip-btn ${selectedViaCat === cat.id ? 'active' : ''}" data-via-cat="${cat.id}">${cat.label}</button>`)
+            .join('')}
+        </div>
+        <input id="viaSearchInp" type="search" class="hex-input" style="max-width:210px;" placeholder="Filter keys..." />
+      </div>
+
+      <div id="viaKeycodeGrid" class="keymap-picker-grid"></div>
+
+      <div class="control-row" style="flex-wrap:wrap; margin-top:4px; padding-top:8px; border-top:1px solid var(--border-subtle);">
+        <div style="font-size:12px; color:var(--text-secondary);">
+          Selected keycode: <strong id="viaSelectedLabel" style="color:var(--text-primary);">${activeKcObj.label}</strong>
+          <span class="mono" style="color:var(--text-muted); margin-left:6px;">0x${activeKcObj.code.toString(16).padStart(4, '0').toUpperCase()}</span>
+        </div>
         <button id="btnApplyViaKey" class="btn btn-primary">${isVia ? 'Write Keycode Live' : 'Send VIA Keycode'}</button>
       </div>
       <div style="font-size:11px; color:var(--text-muted);">
         ${
           isVia
-            ? 'Connected to a VIA/QMK Raw HID keyboard (UsagePage 0xFF60). Changes apply immediately!'
-            : 'Connect any VIA / Vial / Keychron QMK keyboard via USB to write live keymaps (SteelSeries Apex Pro uses onboard profiles).'
+            ? 'Connected to a VIA/QMK Raw HID keyboard (UsagePage 0xFF60). Changes apply immediately.'
+            : 'Connect any VIA / Vial / Keychron QMK keyboard via USB to write live keymaps.'
         }
       </div>
     </div>
   `;
+
+  const gridEl = document.getElementById('viaKeycodeGrid');
+  const searchEl = document.getElementById('viaSearchInp');
+  const selLabelEl = document.getElementById('viaSelectedLabel');
+
+  function renderKeycodeTiles() {
+    const q = (searchEl?.value || '').trim().toLowerCase();
+    const list = QMK_KEYCODES.filter((k) => {
+      if (selectedViaCat !== 'all' && categorizeKeycode(k) !== selectedViaCat) return false;
+      if (q && !k.label.toLowerCase().includes(q) && !k.code.toString(16).includes(q)) return false;
+      return true;
+    });
+    gridEl.innerHTML = list
+      .map(
+        (k) => `
+          <button class="keymap-tile ${k.code === selectedViaKeycode ? 'active' : ''}" data-kc="${k.code}">
+            <span>${k.label}</span>
+            <span class="keymap-tile-hex">0x${k.code.toString(16).padStart(4, '0').toUpperCase()}</span>
+          </button>
+        `
+      )
+      .join('');
+    gridEl.querySelectorAll('[data-kc]').forEach((tile) => {
+      tile.addEventListener('click', () => {
+        selectedViaKeycode = parseInt(tile.dataset.kc, 10) || 0;
+        const found = QMK_KEYCODES.find((x) => x.code === selectedViaKeycode);
+        if (selLabelEl && found) selLabelEl.textContent = found.label;
+        renderKeycodeTiles();
+      });
+    });
+  }
+
+  renderKeycodeTiles();
+  if (searchEl) searchEl.addEventListener('input', renderKeycodeTiles);
+
+  deckPrimary.querySelectorAll('[data-via-layer]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedViaLayer = parseInt(btn.dataset.viaLayer, 10) || 0;
+      deckPrimary.querySelectorAll('[data-via-layer]').forEach((b) => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  deckPrimary.querySelectorAll('[data-via-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedViaCat = btn.dataset.viaCat;
+      deckPrimary.querySelectorAll('[data-via-cat]').forEach((b) => b.classList.toggle('active', b === btn));
+      renderKeycodeTiles();
+    });
+  });
 
   document.getElementById('btnProbeVia').addEventListener('click', async () => {
     if (!hid.isConnected || hid.activeDriver !== 'via') {
@@ -774,10 +859,10 @@ function renderKeymapTab(scopeLabel) {
   });
 
   document.getElementById('btnApplyViaKey').addEventListener('click', async () => {
-    const layer = parseInt(document.getElementById('viaLayerSel').value, 10) || 0;
+    const layer = selectedViaLayer;
     const row = parseInt(document.getElementById('viaRowInp').value, 10) || 0;
     const col = parseInt(document.getElementById('viaColInp').value, 10) || 0;
-    const kc = parseInt(document.getElementById('viaKeycodeSel').value, 10) || 0;
+    const kc = selectedViaKeycode;
     try {
       const res = await hid.sendViaKeycode(layer, row, col, kc);
       showToast(

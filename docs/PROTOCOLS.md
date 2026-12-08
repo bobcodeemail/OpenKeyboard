@@ -31,7 +31,13 @@ Technical notes on the USB HID protocols implemented in OpenKeyboard.
   - `0x65` (`SET_MULTI`): paged 126-slot writes (`subop 0` actuation, `1` release, `2` RT press, `3` RT release in `0.01 mm` u16 units; `7` mode byte with bit 7 `0x80` = RT on). Wait ~320 ms after `isLast = 1` for flash commit.
   - `0x07` (`SET_LEDPARAM`, Bit8): `[0x07, mode, speed(4..0), brightness(0..4), flags(0x07 fixed / 0x08 rainbow), R, G, B, ck8]`.
 
-## 3. VIA / Vial / QMK (`UsagePage 0xFF60`, `Usage 0x61`)
+## 3. Razer (`VID 0x1532`)
+
+- **Models:** Huntsman V3 Pro (`02A6` / `02CF`), Huntsman V3 Pro TKL (`02A7` / `02D0`), Huntsman V3 Pro Mini (`02B0`), Huntsman Mini Analog (`0282`).
+- **Reports:** 90-byte HID Feature Reports (`reportId = 0x00`), XOR CRC over bytes `2..87` stored at byte `88`.
+- **Commands:** Class `0x0F` Command `0x04` (Extended Matrix Brightness), Class `0x0F` Command `0x02` (Extended Matrix Static / Breathing / Wave), Class `0x00` Command `0x81` (Firmware Version).
+
+## 4. VIA / Vial / QMK (`UsagePage 0xFF60`, `Usage 0x61`)
 
 - **Reports:** 32-byte Output / Input Reports.
 - **Opcodes:** `0x01` Get Protocol Version, `0x11` Get Layer Count, `0x05` Dynamic Keymap Set Keycode, `0x07` Lighting Value.

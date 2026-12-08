@@ -15,6 +15,7 @@ export const GITHUB_REPO = 'bobcodeemail/OpenKeyboard';
 
 export const VENDOR_NAMES = {
   0x1038: 'SteelSeries',
+  0x1532: 'Razer',
   0x3434: 'Keychron',
   0x31e3: 'Wooting',
   0x03eb: 'Wooting / Atmel',
@@ -148,6 +149,50 @@ export const DEVICE_CATALOG = {
     status: 'untested',
     capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: true },
   },
+
+  // ---- Razer Huntsman Analog / V3 Pro Family (VID 0x1532) ----
+  '1532:02A6': {
+    name: 'Razer Huntsman V3 Pro',
+    driver: 'razer',
+    modelId: 'apex_pro_full',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: false },
+  },
+  '1532:02CF': {
+    name: 'Razer Huntsman V3 Pro 8KHz',
+    driver: 'razer',
+    modelId: 'apex_pro_full',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: false },
+  },
+  '1532:02A7': {
+    name: 'Razer Huntsman V3 Pro TKL',
+    driver: 'razer',
+    modelId: 'apex_pro_tkl',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: false },
+  },
+  '1532:02D0': {
+    name: 'Razer Huntsman V3 Pro TKL 8KHz',
+    driver: 'razer',
+    modelId: 'apex_pro_tkl',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: false },
+  },
+  '1532:02B0': {
+    name: 'Razer Huntsman V3 Pro Mini',
+    driver: 'razer',
+    modelId: 'apex_pro_mini',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: false },
+  },
+  '1532:0282': {
+    name: 'Razer Huntsman Mini Analog',
+    driver: 'razer',
+    modelId: 'apex_pro_mini',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: false },
+  },
 };
 
 export function toHex4(n) {
@@ -170,6 +215,9 @@ export function classifyHidInterface(dev) {
     dev.vendorId === 0x3151 &&
     dev.usagePage === 0xffff &&
     (dev.usage === 0x02 || dev.usage === 0x01 || dev.featureReportLength >= 64);
+  const isRazerControl =
+    dev.vendorId === 0x1532 &&
+    (dev.featureReportLength >= 90 || dev.usagePage >= 0xff00);
   const isWootingControl =
     (dev.vendorId === 0x31e3 || dev.vendorId === 0x03eb) &&
     (dev.usagePage === 0xff55 || dev.usagePage === 0xff54 || dev.usagePage === 0xff00);
@@ -197,6 +245,9 @@ export function classifyHidInterface(dev) {
   } else if (!driver && isRoyuanControl) {
     driver = 'royuan';
     capabilities = { actuation: true, rapidTrigger: true, socd: true, rgb: true, keymap: false, onboardProfiles: true };
+  } else if (!driver && isRazerControl) {
+    driver = 'razer';
+    capabilities = { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: false };
   } else if (!driver && isWootingControl) {
     driver = 'wooting';
     capabilities = { actuation: true, rapidTrigger: true, socd: true, rgb: true, keymap: true, onboardProfiles: true };
@@ -207,6 +258,7 @@ export function classifyHidInterface(dev) {
   if (isSteelSeriesControl) score += 120;
   if (isViaRawHid) score += 115;
   if (isRoyuanControl) score += 112;
+  if (isRazerControl) score += 111;
   if (isWootingControl) score += 110;
   if (dev.usagePage >= 0xff00) score += 40;
   if (dev.outputReportLength >= 32) score += 30;
@@ -252,7 +304,7 @@ export function groupSupportedKeyboards(rawDevices) {
   for (const group of byVidPid.values()) {
     const hasDriver = group.some((d) => Boolean(d.driver));
     const hasStdKb = group.some((d) => d.isStdKeyboard);
-    const hasKnownName = group.some((d) => /apex|wooting|keychron|nuphy|akko|monsgeek|attack\s*shark|x68|x65|x85|k85|k86|r82|r85|qmk|via|vial|keyboard/i.test(d.productName || ''));
+    const hasKnownName = group.some((d) => /apex|wooting|keychron|nuphy|akko|monsgeek|attack\s*shark|razer|huntsman|blackwidow|x68|x65|x85|k85|k86|r82|r85|qmk|via|vial|keyboard/i.test(d.productName || ''));
 
     // Exclude headsets/mice (e.g. SteelSeries Arctis 7 has no keyboard collection and isn't in catalog)
     if (!hasDriver && !(hasStdKb && hasKnownName)) continue;

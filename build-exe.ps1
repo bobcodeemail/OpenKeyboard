@@ -13,6 +13,7 @@ $Assets = @(
     @("src\drivers\registry.js",           "web.src.drivers.registry.js"),
     @("src\drivers\viaDriver.js",          "web.src.drivers.viaDriver.js"),
     @("src\drivers\attackSharkDriver.js",  "web.src.drivers.attackSharkDriver.js"),
+    @("src\drivers\razerDriver.js",        "web.src.drivers.razerDriver.js"),
     @("src\hid\steelseriesHid.js",         "web.src.hid.steelseriesHid.js"),
     @("src\hid\apexProMiniTemplate.js",    "web.src.hid.apexProMiniTemplate.js"),
     @("src\models\keyboards.js",           "web.src.models.keyboards.js"),

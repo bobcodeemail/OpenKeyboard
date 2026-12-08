@@ -26,6 +26,7 @@ Every keyboard is tagged **Verified** (tested on physical hardware) or **Unteste
 | SteelSeries Apex Pro Mini Wired (`1038:161E`) | `steelseries` | Verified | Actuation (`0.1–4.0 mm`), Rapid Trigger, Rapid Tap (SOCD), onboard Config 1–5 read/write, static per-key lighting |
 | SteelSeries Apex Pro Mini Wireless / TKL 2023 / Gen 3 | `steelseries` | Untested | CRC32-verified read-modify-write onboard flash |
 | Attack Shark / ROYUAN (`3151:*` — X68 HE, X68 Pro HE, R82 HE, X85 Pro, K86) | `royuan` | Untested | Live `0x8A` keymatrix mapping, actuation (`0.1–3.5 mm`), release travel, Rapid Trigger, static/breathe/wave lighting |
+| Razer (`1532:*` — Huntsman V3 Pro / TKL / Mini, Huntsman Mini Analog) | `razer` | Untested | 90-byte Chroma lighting (static, breathing, wave, brightness) |
 | VIA / Vial / QMK (`UsagePage 0xFF60 / 0x61`) | `via` | Untested | Keymaps & layers, protocol probe |
 | Wooting 60HE / 60HE+ / 80HE / Two HE (`31E3:*`) | `wooting` | Untested | Detection & community testing |
 
@@ -40,7 +41,6 @@ If you test an **Untested** board, click **Verify / Report** in the top bar to o
 - Runs quietly in the system tray on `localhost:8080` without auto-opening browser tabs.
 - Enables USB HID access in **Firefox** and other browsers without WebHID.
 - Keeps background animated lighting running if enabled.
-- Includes a built-in **Check for Updates** self-updater that downloads and replaces `OpenKeyboard.exe` in place.
 
 ## Project structure
 
@@ -51,6 +51,7 @@ If you test an **Untested** board, click **Verify / Report** in the top bar to o
 | `src/app.js` | Main application controller, tabs, sliders, and device picker |
 | `src/drivers/registry.js` | Multi-vendor VID/PID catalog, interface scoring, and verification report builder |
 | `src/drivers/attackSharkDriver.js` | Attack Shark / ROYUAN (`0x3151`, `0xFFFF`) 64B Feature Report driver |
+| `src/drivers/razerDriver.js` | Razer (`0x1532`) 90B Feature Report Chroma lighting driver |
 | `src/drivers/viaDriver.js` | VIA / Vial / QMK (`0xFF60`) 32B Raw HID keymap driver |
 | `src/hid/steelseriesHid.js` | Dual-transport HID client (WebHID + Local Bridge) & SteelSeries Apex Pro flasher |
 | `src/models/keyboards.js` | Interactive physical keyboard layouts (60%, 65%, 75%, TKL, Full-Size) |

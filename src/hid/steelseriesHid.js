@@ -29,6 +29,11 @@ import {
   buildRoyuanFlashPackets,
   buildRoyuanLedPacket,
 } from '../drivers/attackSharkDriver.js';
+import {
+  RAZER_VID,
+  buildRazerFlashPackets,
+  buildRazerLedPacket,
+} from '../drivers/razerDriver.js';
 
 const REPORT_LENGTH = 64;
 
@@ -369,11 +374,12 @@ export class SteelSeriesHidDriver {
     this.log('info', 'Requesting USB keyboard control interface via WebHID...');
     const devices = await navigator.hid.requestDevice({
       filters: [
-        { vendorId: STEELSERIES_VID, usagePage: 0xffc0 },     // SteelSeries Apex Pro control interface
+        { vendorId: STEELSERIES_VID, usagePage: 0xffc0 },       // SteelSeries Apex Pro control interface
         { vendorId: ROYUAN_VID, usagePage: ROYUAN_USAGE_PAGE }, // Attack Shark / ROYUAN (0x3151, 0xFFFF)
-        { usagePage: 0xff60, usage: 0x61 },                   // VIA / Vial / QMK / Keychron Raw HID
-        { vendorId: 0x31e3, usagePage: 0xff54 },              // Wooting Hall-effect
-        { vendorId: 0x03eb, usagePage: 0xff54 },              // Wooting legacy
+        { vendorId: RAZER_VID },                                // Razer Huntsman / BlackWidow (0x1532)
+        { usagePage: 0xff60, usage: 0x61 },                     // VIA / Vial / QMK / Keychron Raw HID
+        { vendorId: 0x31e3, usagePage: 0xff54 },                // Wooting Hall-effect
+        { vendorId: 0x03eb, usagePage: 0xff54 },                // Wooting legacy
       ],
     });
 
@@ -401,8 +407,9 @@ export class SteelSeriesHidDriver {
     const hasVia = preferred.collections.some((c) => c.usagePage === 0xff60);
     const hasSs = preferred.vendorId === STEELSERIES_VID || preferred.collections.some((c) => c.usagePage === 0xffc0);
     const hasRoyuan = preferred.vendorId === ROYUAN_VID && preferred.collections.some((c) => c.usagePage === ROYUAN_USAGE_PAGE);
+    const hasRazer = preferred.vendorId === RAZER_VID;
     const hasWooting = preferred.vendorId === 0x31e3 || preferred.vendorId === 0x03eb;
-    this.activeDriver = hasSs ? 'steelseries' : hasRoyuan ? 'royuan' : hasVia ? 'via' : hasWooting ? 'wooting' : 'steelseries';
+    this.activeDriver = hasSs ? 'steelseries' : hasRoyuan ? 'royuan' : hasRazer ? 'razer' : hasVia ? 'via' : hasWooting ? 'wooting' : 'steelseries';
 
     const vendorCol =
       preferred.collections.find((c) => c.usagePage === 0xffc0) ||
@@ -591,6 +598,24 @@ export class SteelSeriesHidDriver {
   buildActuationPackets(modelId, profile, liveColorMap = null, baseBlob = null) {
     const omniKeys = getOmniKeys(modelId);
     const packets = [];
+    // Razer (VID 0x1532) 90B Feature Report lighting flash path
+    if (this.isConnected && this.activeDriver === 'razer') {
+      const packets = buildRazerFlashPackets(profile);
+      this.log('info', `Flashing Razer profile "${profile.name}" (${packets.length} Feature frames via ${modeLabel})...`);
+      for (const pkt of packets) {
+        await this.sendRawPacket(pkt.data, pkt.label, {
+          forceFeature: true,
+          targetLength: 91,
+          silent: pkt.silent,
+        });
+        if (pkt.delayAfterMs) {
+          await new Promise((r) => setTimeout(r, pkt.delayAfterMs));
+        }
+      }
+      this.log('info', `Razer profile "${profile.name}" applied via ${modeLabel}.`);
+      return { packetCount: packets.length, simulated: false, modeLabel };
+    }
+
     const slotIndex = Math.max(0, Math.min(4, profile.slot || 0));
     const slotByte = (0x80 + slotIndex) & 0xff;
 
@@ -903,6 +928,14 @@ export class SteelSeriesHidDriver {
         silent,
       });
     }
+    if (this.activeDriver === 'razer') {
+      const pkt = buildRazerLedPacket(profile);
+      return this.sendRawPacket(pkt.data, pkt.label, {
+        forceFeature: true,
+        targetLength: 91,
+        silent,
+      });
+    }
     const pkt = this.buildRgbFeaturePacket(modelId, profile, liveColorMap);
     return this.sendRawPacket(pkt.data, pkt.label, {
       forceFeature: pkt.forceFeature,
@@ -981,6 +1014,24 @@ export class SteelSeriesHidDriver {
         }
       }
       this.log('info', `Attack Shark profile "${profile.name}" flashed via ${modeLabel}.`);
+      return { packetCount: packets.length, simulated: false, modeLabel };
+    }
+
+    // Razer (VID 0x1532) 90B Feature Report lighting flash path
+    if (this.isConnected && this.activeDriver === 'razer') {
+      const packets = buildRazerFlashPackets(profile);
+      this.log('info', `Flashing Razer profile "${profile.name}" (${packets.length} Feature frames via ${modeLabel})...`);
+      for (const pkt of packets) {
+        await this.sendRawPacket(pkt.data, pkt.label, {
+          forceFeature: true,
+          targetLength: 91,
+          silent: pkt.silent,
+        });
+        if (pkt.delayAfterMs) {
+          await new Promise((r) => setTimeout(r, pkt.delayAfterMs));
+        }
+      }
+      this.log('info', `Razer profile "${profile.name}" applied via ${modeLabel}.`);
       return { packetCount: packets.length, simulated: false, modeLabel };
     }
 
