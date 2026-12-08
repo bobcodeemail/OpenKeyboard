@@ -941,7 +941,7 @@ namespace OpenKeyboard
 
         private const string StartupRegKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string AppName = "OpenKeyboard";
-        public const string CurrentVersion = "0.9.3";
+        public const string CurrentVersion = "0.9.4";
         private const string VersionManifestUrl = "https://raw.githubusercontent.com/bobcodeemail/OpenKeyboard/main/version.json";
         private const string LatestReleaseApi = "https://api.github.com/repos/bobcodeemail/OpenKeyboard/releases/latest";
         public const string DefaultDownloadUrl = "https://github.com/bobcodeemail/OpenKeyboard/releases/latest/download/OpenKeyboard.exe";
