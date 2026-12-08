@@ -1,0 +1,22 @@
+name: Keyboard Support Request
+description: Request support for a keyboard brand or model.
+title: "[Device Request] "
+labels: ["enhancement"]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Keyboard Brand & Model
+      placeholder: e.g. Wooting 80HE, DrunkDeer A75, NuPhy Field75 HE
+    validations:
+      required: true
+  - type: input
+    id: vidpid
+    attributes:
+      label: USB VID:PID (if known)
+      placeholder: e.g. 31E3:1400
+  - type: textarea
+    id: notes
+    attributes:
+      label: Links to existing docs, VIA/QMK support, or USB captures (optional)
+      placeholder: Any open-source drivers, web configurator links, or USBPcap captures help speed up support.

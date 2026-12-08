@@ -1,0 +1,37 @@
+# Supported HID Protocols
+
+Technical notes on the USB HID protocols implemented in OpenKeyboard.
+
+## 1. SteelSeries Apex Pro (`VID 0x1038`, `UsagePage 0xFFC0`)
+
+- **Verified hardware:** Apex Pro Mini Wired (`1038:161E`)
+- **Reports:** 64-byte Output Reports (`reportId = 0x00`) and 512-byte Feature Reports (`reportId = 0x00`)
+- **Onboard profile read (`0x83`):** 512B Feature Report `[0x83, 0x01, slot(0x80..0x84), lenLo, lenHi, offLo, offHi]` followed by `GetFeature`.
+- **Onboard profile flash:**
+  1. `OUT 64B`: `02 01 <slot>` (erases STM32 flash sector; wait for `inputreport` ACK + settle)
+  2. `FEAT 512B`: 23 × 500-byte chunks `03 01 <slot> F4 01 offLo offHi <data>` (11,500B total)
+  3. `OUT 64B`: `B1`, `B2`, `34`, `90` (finalize & reload)
+- **Decoded offsets (11,500B blob):**
+  - `0x0312` (786..853): Primary actuation (`~56.5 × mm`)
+  - `0x0358` (856..923): Release / hysteresis
+  - `0x042A` (1066..1133): Rapid Trigger enable (`0x00` / `0x02`)
+  - `0x0470` (1136..1203): Rapid Trigger sensitivity (`0x01..0x28` = `0.1–4.0 mm`)
+  - `0x0690` (1680): Rapid Tap (SOCD) enable (`0x00` / `0x01`)
+  - `0x2C22` (11298..11301): STM32 Hardware 32-bit Word CRC32 (`poly 0x04C11DB7`, init `0xFFFFFFFF`, no xorOut, over bytes `2..11297`, little-endian)
+- **Direct per-key lighting (`0x40`):** 512B Feature Report `[0x40, count, hid1, R1, G1, B1, ...]`.
+
+## 2. Attack Shark / ROYUAN (`VID 0x3151`, `UsagePage 0xFFFF`)
+
+- **Models:** X68 HE / R82 HE (`3151:502D`), X68 Pro HE (`3151:5026`), X85 Pro (`3151:5002` / `3151:5006`), K86 (`3151:4015`), and compatible `0x3151` ROYUAN gen2 boards.
+- **Reports:** 64-byte Feature Reports (`reportId = 0x00`) in both directions.
+- **Checksums:** `0xFF - (sum & 0xFF)` — Bit7 covers bytes `0..6` (stored at byte `7`), Bit8 covers bytes `0..7` (stored at byte `8`, used by `0x07`).
+- **Opcodes:**
+  - `0x8F` (Identify): returns 32-bit LE device ID.
+  - `0x8A` (`GET_KEYMATRIX`): 8 × 64B pages mapping the 126-slot (`21 × 6`) physical matrix to USB HID keycodes.
+  - `0x65` (`SET_MULTI`): paged 126-slot writes (`subop 0` actuation, `1` release, `2` RT press, `3` RT release in `0.01 mm` u16 units; `7` mode byte with bit 7 `0x80` = RT on). Wait ~320 ms after `isLast = 1` for flash commit.
+  - `0x07` (`SET_LEDPARAM`, Bit8): `[0x07, mode, speed(4..0), brightness(0..4), flags(0x07 fixed / 0x08 rainbow), R, G, B, ck8]`.
+
+## 3. VIA / Vial / QMK (`UsagePage 0xFF60`, `Usage 0x61`)
+
+- **Reports:** 32-byte Output / Input Reports.
+- **Opcodes:** `0x01` Get Protocol Version, `0x11` Get Layer Count, `0x05` Dynamic Keymap Set Keycode, `0x07` Lighting Value.

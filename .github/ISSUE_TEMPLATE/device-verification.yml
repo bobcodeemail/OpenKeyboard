@@ -1,0 +1,40 @@
+name: Device Verification Report
+description: Report test results for an untested keyboard so we can verify or fix its driver.
+title: "[Device Verification] "
+labels: ["device-verification"]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Keyboard Brand & Model
+      placeholder: e.g. Attack Shark X68 HE, SteelSeries Apex Pro TKL (2023)
+    validations:
+      required: true
+  - type: input
+    id: vidpid
+    attributes:
+      label: USB VID:PID
+      placeholder: e.g. 3151:502D or 1038:1628
+    validations:
+      required: true
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Connection Method
+      options:
+        - WebHID (Chrome / Edge / Brave)
+        - OpenKeyboard Bridge (Firefox / Windows Tray)
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: What worked and what didn't?
+      placeholder: "Connect: Works\nActuation: Works\nRapid Trigger: Works\nLighting: Not tested\nNotes:"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: WebHID Log Output (optional)
+      render: text
