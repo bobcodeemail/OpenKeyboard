@@ -1556,23 +1556,32 @@ function startCarouselLoop() {
   }, 3600);
 }
 
-function enterConfigurator() {
+function setViewHash(hash, pushHistory = true) {
+  if (!pushHistory) return;
+  if (window.location.hash !== hash) {
+    history.pushState({ hash }, '', hash);
+  }
+}
+
+function enterConfigurator(pushHistory = true) {
   if (landingScreen) landingScreen.classList.add('hidden');
   if (downloadScreen) downloadScreen.classList.add('hidden');
   if (devicesScreen) devicesScreen.classList.add('hidden');
   if (appShell) appShell.classList.remove('hidden');
+  setViewHash('#/app', pushHistory);
   renderAll();
 }
 
-function showLanding() {
+function showLanding(pushHistory = true) {
   if (appShell) appShell.classList.add('hidden');
   if (downloadScreen) downloadScreen.classList.add('hidden');
   if (devicesScreen) devicesScreen.classList.add('hidden');
   if (landingScreen) landingScreen.classList.remove('hidden');
+  setViewHash('#/', pushHistory);
   scanLandingUsbDevices();
 }
 
-function showDownload() {
+function showDownload(pushHistory = true) {
   if (appShell) appShell.classList.add('hidden');
   if (landingScreen) landingScreen.classList.add('hidden');
   if (devicesScreen) devicesScreen.classList.add('hidden');
@@ -1580,6 +1589,7 @@ function showDownload() {
     downloadScreen.classList.remove('hidden');
     downloadScreen.scrollTop = 0;
   }
+  setViewHash('#/download', pushHistory);
   loadBridgeHash();
 }
 
@@ -1642,7 +1652,7 @@ function renderSupportedDevicesList() {
     .join('');
 }
 
-function showDevices() {
+function showDevices(pushHistory = true) {
   if (appShell) appShell.classList.add('hidden');
   if (landingScreen) landingScreen.classList.add('hidden');
   if (downloadScreen) downloadScreen.classList.add('hidden');
@@ -1650,8 +1660,20 @@ function showDevices() {
     devicesScreen.classList.remove('hidden');
     devicesScreen.scrollTop = 0;
   }
+  setViewHash('#/devices', pushHistory);
   renderSupportedDevicesList();
 }
+
+function syncViewFromLocation() {
+  const h = (window.location.hash || '').toLowerCase();
+  if (h === '#/app') enterConfigurator(false);
+  else if (h === '#/devices') showDevices(false);
+  else if (h === '#/download') showDownload(false);
+  else showLanding(false);
+}
+
+window.addEventListener('popstate', syncViewFromLocation);
+window.addEventListener('hashchange', syncViewFromLocation);
 
 async function loadBridgeHash() {
   if (!bridgeSha256El) return;
@@ -1820,8 +1842,8 @@ if (btnHeroConnect) {
 }
 
 // Initial boot
-hid.log('info', 'OpenKeyboard initialized. Probing Local HID Bridge (Firefox-compatible)...');
+hid.log('info', 'OpenKeyboard initialized.');
 renderCarousel();
 startCarouselLoop();
-scanLandingUsbDevices();
+syncViewFromLocation();
 renderAll();
