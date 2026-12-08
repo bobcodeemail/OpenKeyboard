@@ -19,24 +19,24 @@ Works directly in Chromium-based browsers (Chrome, Edge, Brave) over WebHID, and
 
 ## Supported keyboards
 
-Every keyboard is tagged **Verified** (tested on physical hardware) or **Untested** (protocol implemented, awaiting hardware confirmation). Close any existing vendor keyboard software before connecting so it doesn't hold the USB interface.
+Every keyboard is tagged **Verified** (tested on physical hardware) or **Testing** (protocol implemented, awaiting hardware confirmation). Close any existing vendor keyboard software before connecting so it doesn't hold the USB interface.
 
 | Keyboard / Protocol | Driver | Status | Capabilities |
 | --- | --- | --- | --- |
 | SteelSeries Apex Pro Mini Wired (`1038:161E`) | `steelseries` | Verified | Actuation (`0.1–4.0 mm`), Rapid Trigger, Rapid Tap (SOCD), onboard Config 1–5 read/write, static per-key lighting |
-| SteelSeries Apex Pro Mini Wireless / TKL 2023 / Gen 3 | `steelseries` | Untested | CRC32-verified read-modify-write onboard flash |
-| Attack Shark / ROYUAN (`3151:*` — X68 HE, X68 Pro HE, R82 HE, X85 Pro, K86) | `royuan` | Untested | Live `0x8A` keymatrix mapping, actuation (`0.1–3.5 mm`), release travel, Rapid Trigger, static/breathe/wave lighting |
-| Razer (`1532:*` — Huntsman V3 Pro / TKL / Mini, Huntsman Mini Analog) | `razer` | Untested | 90-byte Chroma lighting (static, breathing, wave, brightness) |
-| VIA / Vial / QMK (`UsagePage 0xFF60 / 0x61`) | `via` | Untested | Keymaps & layers, protocol probe |
-| Wooting 60HE / 60HE+ / 80HE / Two HE (`31E3:*`) | `wooting` | Untested | Detection & community testing |
+| SteelSeries Apex Pro Mini Wireless / TKL 2023 / Gen 3 | `steelseries` | Testing | CRC32-verified read-modify-write onboard flash |
+| Attack Shark / ROYUAN (`3151:*` — X68 HE, X68 Pro HE, R82 HE, X85 Pro, K86) | `royuan` | Testing | Live `0x8A` keymatrix mapping, actuation (`0.1–3.5 mm`), release travel, Rapid Trigger, static/breathe/wave lighting |
+| Razer (`1532:*` — Huntsman V3 Pro / TKL / Mini, Huntsman Mini Analog) | `razer` | Testing | 90-byte Chroma lighting (static, breathing, wave, brightness) |
+| VIA / Vial / QMK (`UsagePage 0xFF60 / 0x61`) | `via` | Testing | Keymaps & layers, protocol probe |
+| Wooting 60HE / 60HE+ / 80HE / Two HE (`31E3:*`) | `wooting` | Testing | Detection & community testing |
 
 *Note: Animated RGB effects require the OpenKeyboard Bridge desktop helper to run in the background. Static lighting works directly over WebHID.*
 
-If you test an **Untested** board, click **Verify / Report** in the top bar to open a pre-filled GitHub issue with your VID:PID and results.
+If you test a **Testing** board, click **Verify / Report** in the top bar to open a pre-filled GitHub issue with your VID:PID and results.
 
 ## OpenKeyboard Bridge
 
-`OpenKeyboard.exe` is an optional single-file Windows system tray helper ([latest release](https://github.com/bobcodeemail/OpenKeyboard/releases/latest)):
+`OpenKeyboard-Bridge.exe` is an optional single-file Windows system tray helper ([latest release](https://github.com/bobcodeemail/OpenKeyboard/releases/latest)):
 
 - Runs quietly in the system tray on `localhost:8080` without auto-opening browser tabs.
 - Enables USB HID access in **Firefox** and other browsers without WebHID.
@@ -59,14 +59,14 @@ If you test an **Untested** board, click **Verify / Report** in the top bar to o
 | `src/ui/keyboardView.js` | Interactive keyboard canvas, actuation heatmap, and marquee selection |
 | `src/ui/switchVisualizer.js` | HiDPI Hall-effect switch cross-section and real-time travel graph |
 | `bridge/ApexilityTray.cs` | Standalone C# Windows System Tray HID Bridge & self-updater |
-| `build-exe.ps1` | Zero-dependency compiler script producing single-file `OpenKeyboard.exe` |
+| `build-exe.ps1` | Zero-dependency compiler script producing single-file `OpenKeyboard-Bridge.exe` |
 | `docs/PROTOCOLS.md` | Wire-level HID protocol documentation |
 
 ## Building from source
 
 The web app is plain static HTML/CSS/ES modules — no bundler or `npm install` required.
 
-To compile the standalone Windows Bridge (`OpenKeyboard.exe`) using the built-in .NET compiler on Windows:
+To compile the standalone Windows Bridge (`OpenKeyboard-Bridge.exe`) using the built-in .NET compiler on Windows:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build-exe.ps1

@@ -2,9 +2,9 @@ $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $Src = Join-Path $Root "bridge\ApexilityTray.cs"
-$Out = Join-Path $Root "OpenKeyboard.exe"
+$Out = Join-Path $Root "OpenKeyboard-Bridge.exe"
 
-# Embed all web UI & driver assets directly into OpenKeyboard.exe for a true single-file standalone executable!
+# Embed all web UI & driver assets directly into OpenKeyboard-Bridge.exe for a true single-file standalone executable!
 $Assets = @(
     @("index.html",                        "web.index.html"),
     @("favicon.svg",                       "web.favicon.svg"),

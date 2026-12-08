@@ -1,7 +1,7 @@
 {
-  "version": "0.9.7",
-  "tag": "v0.9.7",
-  "sha256": "7ebbf6707b7d7cc65e9dda41a32ab723cb00db4c563784f5871afb0a292d9542",
-  "downloadUrl": "https://github.com/bobcodeemail/OpenKeyboard/releases/latest/download/OpenKeyboard.exe",
+  "version": "0.9.8",
+  "tag": "v0.9.8",
+  "sha256": "838e5630fd006b7f07e7c43a679d33489c879d5e59f1d6c4301613215a6aab53",
+  "downloadUrl": "https://github.com/bobcodeemail/OpenKeyboard/releases/latest/download/OpenKeyboard-Bridge.exe",
   "releaseUrl": "https://github.com/bobcodeemail/OpenKeyboard/releases/latest"
 }

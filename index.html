@@ -85,7 +85,7 @@
     <main class="landing-hero">
       <div class="hero-badge">
         <span class="hero-badge-dot"></span>
-        <span>Browser configurator · No accounts · No vendor bloat</span>
+        <span>Instant WebHID tuning · Zero background apps</span>
       </div>
 
       <h1 class="hero-title">Tune your keyboard.<br />Skip the bloatware.</h1>
@@ -104,7 +104,7 @@
         <span class="compat-sep">·</span>
         <span>On <strong>Firefox</strong>? <button id="btnHeroGetBridge" class="inline-link-btn">Get OpenKeyboard Bridge</button></span>
         <span class="compat-sep">·</span>
-        <span class="mono" style="opacity:0.7;">v0.9.7</span>
+        <span class="mono" style="opacity:0.7;">v0.9.8</span>
       </div>
 
       <!-- Auto-detected USB keyboards (populated live if plugged in!) -->
@@ -174,6 +174,7 @@
       <nav class="landing-nav-links">
         <button id="btnDlBackHome" class="nav-link nav-link-btn">← Home</button>
         <button id="btnDlDevices" class="nav-link nav-link-btn">Supported Devices</button>
+        <span class="nav-link" style="color:var(--text-primary); font-weight:600;">Download Bridge</span>
         <a href="https://github.com/bobcodeemail/OpenKeyboard" target="_blank" rel="noopener" class="nav-link">GitHub</a>
       </nav>
 
@@ -232,15 +233,15 @@
           </p>
 
           <div class="bridge-meta-pill">
-            <span>Single standalone .exe · Zero dependencies · v0.9.7</span>
+            <span>Single standalone .exe · Zero dependencies · v0.9.8</span>
           </div>
 
           <div class="bridge-dl-actions">
-            <a href="https://github.com/bobcodeemail/OpenKeyboard/releases/latest/download/OpenKeyboard.exe" class="btn btn-primary btn-lg" style="text-decoration:none;">
+            <a href="https://github.com/bobcodeemail/OpenKeyboard/releases/latest/download/OpenKeyboard-Bridge.exe" class="btn btn-primary btn-lg" style="text-decoration:none;">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M3 5.5L10.5 4.4V11.5H3V5.5ZM11.5 4.3L21 3V11.5H11.5V4.3ZM3 12.5H10.5V19.6L3 18.5V12.5ZM11.5 12.5H21V21L11.5 19.7V12.5Z" />
               </svg>
-              <span>Download for Windows</span>
+              <span>Download Bridge for Windows</span>
             </a>
           </div>
 
@@ -256,7 +257,7 @@
 
           <div class="bridge-hash-box">
             <div class="control-row">
-              <span class="micro-label">SHA-256 CHECKSUM (OpenKeyboard.exe)</span>
+              <span class="micro-label">SHA-256 CHECKSUM (OpenKeyboard-Bridge.exe)</span>
               <button id="btnCopyHash" class="chip-btn">Copy Hash</button>
             </div>
             <code id="bridgeSha256" class="bridge-hash-val">Loading checksum from release manifest...</code>
@@ -265,11 +266,20 @@
           <details id="bridgeInstallGuide" class="bridge-details">
             <summary>Installing Bridge</summary>
             <ol class="bridge-steps">
-              <li>Download <strong>OpenKeyboard.exe</strong> using the button above.</li>
+              <li>Download <strong>OpenKeyboard-Bridge.exe</strong> using the button above.</li>
               <li>Close any existing <strong>keyboard software</strong> from the system tray so it doesn't hold the USB interface.</li>
-              <li>Double-click <strong>OpenKeyboard.exe</strong> — it starts quietly in your Windows system tray (no browser tabs opened automatically).</li>
+              <li>Double-click <strong>OpenKeyboard-Bridge.exe</strong> — it starts quietly in your Windows system tray (no browser tabs opened automatically).</li>
               <li>Return to <strong>openkeyboard.app</strong> and click <strong>Connect your keyboard</strong>.</li>
             </ol>
+          </details>
+
+          <details class="bridge-details">
+            <summary>Frequently Asked Questions</summary>
+            <div class="bridge-steps" style="padding-left:0; list-style:none;">
+              <div><strong>Do I need the Bridge on Chrome, Edge, or Brave?</strong><br />No — Chromium browsers connect directly to your keyboard over WebHID with nothing installed.</div>
+              <div><strong>Why do I need it on Firefox?</strong><br />Firefox doesn't implement WebHID. The Bridge runs a local loopback server on <code>localhost:8080</code> so Firefox can talk to your USB keyboard safely.</div>
+              <div><strong>Does it work on macOS or Linux?</strong><br />Chrome/Edge/Brave WebHID works on macOS and Linux (Linux users may need a udev rule for <code>/dev/hidraw*</code>). The optional Bridge helper is Windows-only.</div>
+            </div>
           </details>
         </div>
       </section>
@@ -374,6 +384,7 @@
         </button>
 
         <button id="btnTopHome" class="chip-btn" title="Return to Welcome &amp; Keyboard Chooser">← Home</button>
+        <button id="btnTopDownload" class="chip-btn" title="Download OpenKeyboard Bridge for Firefox">Bridge</button>
 
         <div class="divider-v"></div>
 
@@ -389,7 +400,7 @@
 
       <div class="topbar-right">
         <button id="btnVerifyDevice" class="chip-btn verify-pill hidden" title="Test this keyboard and send a verification report to GitHub">⚠ Untested · Verify / Report</button>
-        <button id="btnCheckUpdates" class="chip-btn" title="Check GitHub for a newer version of OpenKeyboard">v0.9.7 · Check Updates</button>
+        <button id="btnCheckUpdates" class="chip-btn" title="Check GitHub for a newer version of OpenKeyboard">v0.9.8 · Check Updates</button>
 
         <div id="connectionBadge" class="conn-badge demo" title="Connection status">
           <span class="conn-dot"></span>

@@ -368,7 +368,7 @@ export class SteelSeriesHidDriver {
    */
   async connectWebHid() {
     if (!this.isWebHidSupported) {
-      throw new Error('Browser WebHID is unavailable here. Download and run OpenKeyboard.exe to use the Local HID Bridge in Firefox.');
+      throw new Error('Browser WebHID is unavailable here. Download and run OpenKeyboard-Bridge.exe to use the Local HID Bridge in Firefox.');
     }
 
     this.log('info', 'Requesting USB keyboard control interface via WebHID...');

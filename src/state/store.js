@@ -55,23 +55,23 @@ function makePresetProfile(slot, name, modelId, configFn, rgbMode = 'static') {
 
 export function createInitialProfiles(modelId = 'apex_pro_tkl') {
   return [
-    makePresetProfile(0, 'FPS Comp', modelId, (code) => {
+    makePresetProfile(0, 'Tactical FPS', modelId, (code) => {
       if (WASD_KEYS.includes(code)) return createDefaultKeyConfig(0.2, true, 0.1, true, '#00d2ff');
       if (FPS_CLUSTER.includes(code)) return createDefaultKeyConfig(0.4, true, 0.2, false, '#ff5500');
       return createDefaultKeyConfig(1.6, false, 0.3, false, '#1e293b');
     }, 'static'),
-    makePresetProfile(1, 'Rapid osu!', modelId, (code) => {
+    makePresetProfile(1, 'Rhythm / Rapid', modelId, (code) => {
       if (['KeyZ', 'KeyX', 'KeyA', 'KeyS'].includes(code)) {
         return createDefaultKeyConfig(0.1, true, 0.1, true, '#ff2e93');
       }
       return createDefaultKeyConfig(2.0, false, 0.3, false, '#1f1633');
     }, 'static'),
-    makePresetProfile(2, 'Typing', modelId, () => createDefaultKeyConfig(2.4, false, 0.4, false, '#f8fafc'), 'breathe'),
-    makePresetProfile(3, 'Config 4', modelId, (code) => {
+    makePresetProfile(2, 'Everyday Typing', modelId, () => createDefaultKeyConfig(2.4, false, 0.4, false, '#f8fafc'), 'breathe'),
+    makePresetProfile(3, 'Custom 1', modelId, (code) => {
       if (WASD_KEYS.includes(code)) return createDefaultKeyConfig(0.8, true, 0.3, false, '#ff6b1a');
       return createDefaultKeyConfig(1.8, false, 0.3, false, '#00d2ff');
     }, 'wave'),
-    makePresetProfile(4, 'Config 5', modelId, () => createDefaultKeyConfig(1.8, false, 0.2, false, '#a855f7'), 'static'),
+    makePresetProfile(4, 'Custom 2', modelId, () => createDefaultKeyConfig(1.8, false, 0.2, false, '#a855f7'), 'static'),
   ];
 }
 

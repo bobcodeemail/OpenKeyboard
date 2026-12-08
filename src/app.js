@@ -31,7 +31,7 @@ const btnVerifyDevice = document.getElementById('btnVerifyDevice');
 const btnSaveKeyboard = document.getElementById('btnSaveKeyboard');
 const btnSaveText = document.getElementById('btnSaveText');
 
-const APP_VERSION = '0.9.7';
+const APP_VERSION = '0.9.8';
 const VERSION_MANIFEST_URL = 'https://raw.githubusercontent.com/bobcodeemail/OpenKeyboard/main/version.json';
 const GITHUB_RELEASES_API = 'https://api.github.com/repos/bobcodeemail/OpenKeyboard/releases/latest';
 const landingScreen = document.getElementById('landingScreen');
@@ -42,6 +42,7 @@ const controlDeck = document.querySelector('.control-deck');
 const deckVisualizer = document.querySelector('.deck-visualizer');
 const btnBackHome = document.getElementById('btnBackHome');
 const btnTopHome = document.getElementById('btnTopHome');
+const btnTopDownload = document.getElementById('btnTopDownload');
 const btnNavDevices = document.getElementById('btnNavDevices');
 const btnFooterDevices = document.getElementById('btnFooterDevices');
 const btnHeroGetBridge = document.getElementById('btnHeroGetBridge');
@@ -105,7 +106,7 @@ const visualizer = new SwitchVisualizer(
   document.getElementById('simTravelValue')
 );
 
-function showToast(message, type = 'info') {
+function showToast(message, type = 'info', durationMs = 3400) {
   const el = document.createElement('div');
   el.className = `toast ${type}`;
   el.textContent = message;
@@ -115,7 +116,7 @@ function showToast(message, type = 'info') {
     el.style.transform = 'translateY(6px)';
     el.style.transition = 'all 0.2s ease';
     setTimeout(() => el.remove(), 220);
-  }, 3200);
+  }, durationMs);
 }
 
 /* ==================== Top Bar & Navigation ==================== */
@@ -151,7 +152,7 @@ function renderConnectionState() {
         btnVerifyDevice.textContent = '✓ Verified · Report Issue';
         btnVerifyDevice.classList.remove('verify-pill');
       } else {
-        btnVerifyDevice.textContent = '⚠ Untested · Verify / Report';
+        btnVerifyDevice.textContent = '⚠ Testing · Verify / Report';
         btnVerifyDevice.classList.add('verify-pill');
       }
     }
@@ -784,7 +785,7 @@ function renderKeymapTab(scopeLabel) {
           Selected keycode: <strong id="viaSelectedLabel" style="color:var(--text-primary);">${activeKcObj.label}</strong>
           <span class="mono" style="color:var(--text-muted); margin-left:6px;">0x${activeKcObj.code.toString(16).padStart(4, '0').toUpperCase()}</span>
         </div>
-        <button id="btnApplyViaKey" class="btn btn-primary">${isVia ? 'Write Keycode Live' : 'Send VIA Keycode'}</button>
+        <button id="btnApplyViaKey" class="btn ${isVia ? 'btn-primary' : 'btn-secondary'}">${isVia ? 'Write Keycode Live' : 'Simulate Keycode (Demo)'}</button>
       </div>
       <div style="font-size:11px; color:var(--text-muted);">
         ${
@@ -884,7 +885,9 @@ function renderPresetsTab() {
         <h2 class="panel-title">Pro Presets &amp; Profile Backup</h2>
         <p class="panel-subtitle">Apply tuned templates to <strong>${store.activeProfile.name}</strong> or share profiles as JSON.</p>
       </div>
-      <div style="display:flex; gap:8px;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button id="btnCopyPreset" class="btn btn-secondary">Copy Preset</button>
+        <button id="btnPastePreset" class="btn btn-secondary">Paste Preset</button>
         <button id="btnExportJson" class="btn btn-secondary">Export JSON</button>
         <button id="btnImportJson" class="btn btn-secondary">Import JSON</button>
       </div>
@@ -909,6 +912,35 @@ function renderPresetsTab() {
       store.applyQuickPreset(preset.id);
       showToast(`Applied "${preset.title}" to ${store.activeProfile.name}`, 'success');
     });
+  });
+
+  document.getElementById('btnCopyPreset').addEventListener('click', async () => {
+    const json = store.exportActiveProfile();
+    try {
+      await navigator.clipboard.writeText(json);
+      showToast('Copied active profile JSON to clipboard — paste it anywhere to share!', 'success', 4200);
+    } catch {
+      showToast('Clipboard blocked by browser — use Export JSON instead.', 'warn');
+    }
+  });
+
+  document.getElementById('btnPastePreset').addEventListener('click', async () => {
+    let text = '';
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      text = window.prompt('Paste an OpenKeyboard profile JSON below:') || '';
+    }
+    if (!text.trim()) {
+      showToast('Clipboard was empty. Copy a shared OpenKeyboard preset JSON first.', 'info');
+      return;
+    }
+    try {
+      store.importProfileJson(text);
+      showToast(`Loaded shared preset "${store.activeProfile.name}"!`, 'success');
+    } catch (err) {
+      showToast(err.message || 'Clipboard does not contain a valid OpenKeyboard preset JSON.', 'warn', 5000);
+    }
   });
 
   document.getElementById('btnExportJson').addEventListener('click', () => {
@@ -1090,7 +1122,7 @@ function openVerifyModal() {
   verifyDeviceInfo.innerHTML = `
     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
       <strong>${dev.displayName || dev.productName || 'USB Keyboard'}</strong>
-      <span class="${dev.status === 'verified' ? 'badge-verified' : 'badge-untested'}">${(dev.status || 'untested').toUpperCase()}</span>
+      <span class="${dev.status === 'verified' ? 'badge-verified' : 'badge-untested'}">${dev.status === 'verified' ? 'VERIFIED' : 'TESTING'}</span>
     </div>
     <div class="mono" style="font-size:11px; color:var(--text-secondary);">
       VID:PID ${dev.vidPid} · Driver: ${(dev.driver || 'unknown').toUpperCase()} · UsagePage ${dev.usagePageHex}
@@ -1161,7 +1193,7 @@ async function openBridgePicker() {
         <div>
           <div class="bridge-dev-name">
             <span>${dev.displayName || dev.productName || 'USB HID Device'}</span>
-            <span class="${isVerified ? 'badge-verified' : 'badge-untested'}">${isVerified ? 'VERIFIED' : 'UNTESTED'}</span>
+            <span class="${isVerified ? 'badge-verified' : 'badge-untested'}">${isVerified ? 'VERIFIED' : 'TESTING'}</span>
             <span class="badge-rec">${drvLabel}</span>
           </div>
           <div class="bridge-dev-meta">
@@ -1242,7 +1274,7 @@ if (btnCheckUpdates) {
     btnCheckUpdates.disabled = true;
     try {
       let latestTag = '';
-      let downloadUrl = 'https://github.com/bobcodeemail/OpenKeyboard/releases/latest/download/OpenKeyboard.exe';
+      let downloadUrl = 'https://github.com/bobcodeemail/OpenKeyboard/releases/latest/download/OpenKeyboard-Bridge.exe';
 
       // Use raw version.json first to avoid unauthenticated GitHub API 60 req/hr 403 rate limits
       try {
@@ -1275,7 +1307,7 @@ if (btnCheckUpdates) {
             body: JSON.stringify({ downloadUrl }),
           });
           if (!updRes.ok) throw new Error(`Bridge update HTTP ${updRes.status}`);
-          showToast(`Downloading & installing ${latestTag} over OpenKeyboard.exe — restarting automatically...`, 'success');
+          showToast(`Downloading & installing ${latestTag} over OpenKeyboard-Bridge.exe — restarting automatically...`, 'success', 5000);
           setTimeout(() => window.location.reload(), 5500);
         } else {
           // Pure web mode: reload to pull the latest deployed web version
@@ -1312,13 +1344,13 @@ btnConnectHid.addEventListener('click', async () => {
     try {
       const res = await hid.connectWebHid();
       if (!res) {
-        showToast('No keyboard selected. Plug in via USB (not Bluetooth) and close any vendor keyboard software before retrying.', 'info');
+        showToast('No keyboard selected. Plug in via USB (not Bluetooth) and close vendor software. On Firefox, run OpenKeyboard-Bridge.exe.', 'info', 7500);
         return;
       }
       store.setModel(inferModelForDevice(res, res.detectedModelId), res.productName);
       showToast(`Connected to ${res.productName} via WebHID!`, 'success');
     } catch (err) {
-      showToast(err.message || 'WebHID connection cancelled or blocked. Close other keyboard software and retry.', 'warn');
+      showToast(err.message || 'WebHID connection cancelled or blocked. Close vendor software and retry, or run OpenKeyboard-Bridge.exe.', 'warn', 7500);
     }
     return;
   }
@@ -1337,7 +1369,7 @@ btnConnectHid.addEventListener('click', async () => {
     store.setModel(inferModelForDevice(res, res.detectedModelId), res.productName);
     showToast(`Connected to ${res.productName} via WebHID!`, 'success');
   } catch (err) {
-    showToast(err.message || 'Could not connect. Download and run OpenKeyboard.exe to enable the Firefox HID Bridge.', 'warn');
+    showToast(err.message || 'Could not connect. On Firefox, download and run OpenKeyboard-Bridge.exe (see Bridge tab above).', 'warn', 7500);
   }
 });
 
@@ -1562,7 +1594,7 @@ function updateCarouselPositions() {
   const active = SHOWCASE_KEYBOARDS[carouselIndex];
   if (carouselActiveName) carouselActiveName.textContent = active.name;
   if (carouselActiveBadge) {
-    carouselActiveBadge.textContent = active.status.toUpperCase();
+    carouselActiveBadge.textContent = active.status === 'verified' ? 'VERIFIED' : 'TESTING';
     carouselActiveBadge.className = active.status === 'verified' ? 'badge-verified' : 'badge-untested';
   }
 }
@@ -1737,7 +1769,7 @@ async function scanLandingUsbDevices() {
       ? 'Bridge Online (Firefox Ready)'
       : hid.isWebHidSupported
       ? 'WebHID Ready'
-      : 'Start OpenKeyboard.exe';
+      : 'Start OpenKeyboard-Bridge.exe';
   }
 
   if (!bridgeUp || !landingDetectedWrap || !landingDetectedList) return;
@@ -1756,7 +1788,7 @@ async function scanLandingUsbDevices() {
       btn.className = 'detected-usb-card';
       btn.innerHTML = `
         <span>${dev.displayName || dev.productName}</span>
-        <span class="${isVer ? 'badge-verified' : 'badge-untested'}">${isVer ? 'VERIFIED' : 'UNTESTED'}</span>
+        <span class="${isVer ? 'badge-verified' : 'badge-untested'}">${isVer ? 'VERIFIED' : 'TESTING'}</span>
         <span class="badge-rec">${(dev.driver || 'HID').toUpperCase()}</span>
       `;
       btn.addEventListener('click', async () => {
@@ -1791,6 +1823,7 @@ if (btnLandingOpenApp) btnLandingOpenApp.addEventListener('click', enterDemoWith
 if (btnHeroDemo) btnHeroDemo.addEventListener('click', enterDemoWithActiveCarousel);
 if (btnBackHome) btnBackHome.addEventListener('click', showLanding);
 if (btnTopHome) btnTopHome.addEventListener('click', showLanding);
+if (btnTopDownload) btnTopDownload.addEventListener('click', showDownload);
 if (btnNavDevices) btnNavDevices.addEventListener('click', showDevices);
 if (btnFooterDevices) btnFooterDevices.addEventListener('click', showDevices);
 if (btnDlDevices) btnDlDevices.addEventListener('click', showDevices);
@@ -1833,14 +1866,14 @@ if (btnHeroConnect) {
       try {
         const res = await hid.connectWebHid();
         if (!res) {
-          showToast('No keyboard selected. Plug in via USB (not Bluetooth) and close any vendor keyboard software before retrying.', 'info');
+          showToast('No keyboard selected. Plug in via USB (not Bluetooth) and close vendor software. On Firefox, run OpenKeyboard-Bridge.exe.', 'info', 7500);
           return;
         }
         store.setModel(inferModelForDevice(res, res.detectedModelId), res.productName);
         enterConfigurator();
         showToast(`Connected to ${res.productName} via WebHID!`, 'success');
       } catch (err) {
-        showToast(err.message || 'WebHID connection cancelled or blocked. Close other keyboard software and retry.', 'warn');
+        showToast(err.message || 'WebHID connection cancelled or blocked. Close vendor software and retry, or run OpenKeyboard-Bridge.exe.', 'warn', 7500);
       }
       return;
     }
@@ -1856,7 +1889,7 @@ if (btnHeroConnect) {
         enterConfigurator();
         showToast(`Connected to ${res.productName} via WebHID!`, 'success');
       } catch (err) {
-        showToast(err.message || 'Download and run OpenKeyboard.exe to connect via Local HID Bridge.', 'warn');
+        showToast(err.message || 'On Firefox, download and run OpenKeyboard-Bridge.exe to connect via Local HID Bridge.', 'warn', 7500);
       }
     }
   });

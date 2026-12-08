@@ -39,7 +39,7 @@ if ($missingAssets.Count -eq 0) {
 }
 
 # 3. Verify no forbidden legacy files exist
-$legacyFiles = @("Apexility.exe", "start.bat", "serve.ps1", "package-release.ps1")
+$legacyFiles = @("Apexility.exe", "OpenKeyboard.exe", "start.bat", "serve.ps1", "package-release.ps1")
 $foundLegacy = $legacyFiles | Where-Object { Test-Path (Join-Path $Root $_) }
 if ($foundLegacy.Count -eq 0) {
     Pass "No legacy/redundant files in repository root"
