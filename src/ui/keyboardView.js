@@ -246,8 +246,26 @@ export class KeyboardView {
   updateKeys() {
     const profile = this.store.activeProfile;
     const selectedSet = new Set(this.store.state.selectedKeys);
-    const isRgbTab = this.store.state.activeTab === 'rgb';
+    const activeTab = this.store.state.activeTab;
+    const isRgbTab = activeTab === 'rgb';
+    const isKeymapTab = activeTab === 'keymap';
     this.chassisEl.classList.toggle('rgb-mode', isRgbTab);
+
+    // Find the baseline (most common) actuation depth so only customized or selected keys show numbers
+    const depthCounts = new Map();
+    for (const [code, el] of this.keyElements.entries()) {
+      if (el.dataset.omni !== '1') continue;
+      const d = (profile.keys[code] || profile.defaults).actuation.toFixed(1);
+      depthCounts.set(d, (depthCounts.get(d) || 0) + 1);
+    }
+    let baselineDepth = null;
+    let maxCount = 0;
+    for (const [d, c] of depthCounts.entries()) {
+      if (c > maxCount) {
+        maxCount = c;
+        baselineDepth = d;
+      }
+    }
 
     // Map SOCD membership
     const socdMap = new Map();
@@ -259,26 +277,37 @@ export class KeyboardView {
 
     for (const [code, el] of this.keyElements.entries()) {
       const isOmni = el.dataset.omni === '1';
-      el.classList.toggle('selected', selectedSet.has(code));
+      const isSelected = selectedSet.has(code);
+      el.classList.toggle('selected', isSelected);
       if (!isOmni) continue;
 
       const cfg = profile.keys[code] || profile.defaults;
       const heatColor = actuationToColor(cfg.actuation);
       el.style.setProperty('--key-heat', heatColor);
 
+      const depthStr = cfg.actuation.toFixed(1);
+      const isCustomized = baselineDepth !== null && depthStr !== baselineDepth;
+      el.classList.toggle('val-muted', !isCustomized && !isSelected && !cfg.rapidTrigger);
+
       const valEl = el.querySelector('.keycap-val');
-      if (valEl) valEl.textContent = cfg.actuation.toFixed(1);
+      if (valEl) {
+        valEl.textContent = isRgbTab || isKeymapTab ? '' : depthStr;
+      }
 
       const badgesEl = el.querySelector('.keycap-badges');
       if (badgesEl) {
-        let html = '';
-        if (socdMap.has(code)) {
-          html += `<span class="keycap-socd-badge" title="Rapid Tap (SOCD) Pair">${socdMap.get(code)}</span>`;
+        if (isRgbTab || isKeymapTab) {
+          badgesEl.innerHTML = '';
+        } else {
+          let html = '';
+          if (socdMap.has(code)) {
+            html += `<span class="keycap-socd-badge" title="Rapid Tap (SOCD) Pair">${socdMap.get(code)}</span>`;
+          }
+          if (cfg.rapidTrigger) {
+            html += `<span class="keycap-rt-badge" title="Rapid Trigger Active (${cfg.rtSensitivity.toFixed(2)}mm)"></span>`;
+          }
+          badgesEl.innerHTML = html;
         }
-        if (cfg.rapidTrigger) {
-          html += `<span class="keycap-rt-badge" title="Rapid Trigger Active (${cfg.rtSensitivity.toFixed(2)}mm)"></span>`;
-        }
-        badgesEl.innerHTML = html;
       }
     }
   }

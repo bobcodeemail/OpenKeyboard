@@ -326,6 +326,22 @@ html, body {
   border-color: rgba(255, 255, 255, 0.28);
 }
 
+.btn-demo-muted:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+  transform: none;
+  filter: none;
+}
+
+.keycap.val-muted .keycap-val {
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+.keycap.val-muted:hover .keycap-val {
+  opacity: 0.85;
+}
+
 .btn-danger {
   background: rgba(239, 68, 68, 0.14);
   border-color: rgba(239, 68, 68, 0.35);

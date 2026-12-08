@@ -1,3 +1,4 @@
+# OpenKeyboard local ignores
 dist/
 *.pcapng
 *.log

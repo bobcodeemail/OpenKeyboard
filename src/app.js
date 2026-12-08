@@ -186,6 +186,7 @@ function renderConnectionState() {
     }
     if (btnSaveKeyboard && btnSaveText) {
       btnSaveKeyboard.className = 'btn btn-primary';
+      btnSaveKeyboard.disabled = false;
       btnSaveText.textContent = 'Save to Keyboard';
       btnSaveKeyboard.title = 'Save active profile to keyboard onboard memory';
     }
@@ -200,6 +201,7 @@ function renderConnectionState() {
     if (btnVerifyDevice) btnVerifyDevice.classList.add('hidden');
     if (btnSaveKeyboard && btnSaveText) {
       btnSaveKeyboard.className = 'btn btn-demo-muted';
+      btnSaveKeyboard.disabled = true;
       btnSaveText.textContent = 'Simulate Flash (Demo)';
       btnSaveKeyboard.title = 'Connect a USB keyboard to flash real hardware (currently in Demo Mode)';
     }
@@ -214,6 +216,7 @@ function renderConnectionState() {
     if (btnVerifyDevice) btnVerifyDevice.classList.add('hidden');
     if (btnSaveKeyboard && btnSaveText) {
       btnSaveKeyboard.className = 'btn btn-demo-muted';
+      btnSaveKeyboard.disabled = true;
       btnSaveText.textContent = 'Simulate Flash (Demo)';
       btnSaveKeyboard.title = 'Connect a USB keyboard to flash real hardware (currently in Demo Mode)';
     }
@@ -813,7 +816,7 @@ function renderKeymapTab(scopeLabel) {
           Selected keycode: <strong id="viaSelectedLabel" style="color:var(--text-primary);">${activeKcObj.label}</strong>
           <span class="mono" style="color:var(--text-muted); margin-left:6px;">0x${activeKcObj.code.toString(16).padStart(4, '0').toUpperCase()}</span>
         </div>
-        <button id="btnApplyViaKey" class="btn ${isVia ? 'btn-primary' : 'btn-demo-muted'}">${isVia ? 'Write Keycode Live' : 'Simulate Keycode (Demo)'}</button>
+        <button id="btnApplyViaKey" class="btn ${isVia ? 'btn-primary' : 'btn-demo-muted'}" ${isVia ? '' : 'disabled title="Connect a VIA / QMK keyboard via USB to write live keymaps"'}>${isVia ? 'Write Keycode Live' : 'Simulate Keycode (Demo)'}</button>
       </div>
       <div style="font-size:11px; color:var(--text-muted);">
         ${
