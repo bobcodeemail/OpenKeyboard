@@ -146,7 +146,7 @@ export class AppStore {
       activeTab: 'actuation',
       activeProfileIndex: 0,
       profiles: createInitialProfiles('apex_pro_mini'),
-      selectedKeys: ['KeyW', 'KeyA', 'KeyS', 'KeyD'],
+      selectedKeys: getOmniKeys('apex_pro_mini').map((k) => k.code),
       dirty: false,
       liveKeyTest: true,
     };
@@ -171,13 +171,14 @@ export class AppStore {
           prof.name = legacyNameMap[prof.name];
         }
       }
+      const loadedModelId = parsed.modelId || 'apex_pro_mini';
       return {
-        modelId: parsed.modelId || 'apex_pro_mini',
+        modelId: loadedModelId,
         activeKeyboardName: parsed.activeKeyboardName || '',
         activeTab: 'actuation',
         activeProfileIndex: parsed.activeProfileIndex || 0,
         profiles: parsed.profiles,
-        selectedKeys: ['KeyW', 'KeyA', 'KeyS', 'KeyD'],
+        selectedKeys: getOmniKeys(loadedModelId).map((k) => k.code),
         dirty: false,
         liveKeyTest: true,
       };
@@ -269,8 +270,7 @@ export class AppStore {
     this.state.modelId = modelId;
     if (displayName) this.state.activeKeyboardName = displayName;
     this.ensureModelKeys(modelId);
-    const valid = new Set(getOmniKeys(modelId).map((k) => k.code));
-    this.state.selectedKeys = this.state.selectedKeys.filter((c) => valid.has(c));
+    this.state.selectedKeys = getOmniKeys(modelId).map((k) => k.code);
     this.emit();
   }
 

@@ -963,22 +963,23 @@ namespace OpenKeyboard
             _url = url;
             _onExit = onExit;
 
+            AutoScaleMode = AutoScaleMode.None;
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             TopMost = true;
             StartPosition = FormStartPosition.Manual;
-            Size = new Size(320, 332);
+            Size = new Size(332, 316);
             BackColor = Color.FromArgb(14, 17, 23);
             ForeColor = Color.FromArgb(243, 245, 248);
-            Font = new Font("Segoe UI", 9.5f, FontStyle.Regular);
+            Font = new Font("Segoe UI", 9.2f, FontStyle.Regular);
             DoubleBuffered = true;
             KeyPreview = true;
 
-            // Header title + Online pill
+            // Header title + subtitle
             var lblTitle = new Label
             {
-                Text = "OpenKeyboard",
-                Font = new Font("Segoe UI Semibold", 13.5f, FontStyle.Bold),
+                Text = "OpenKeyboard Bridge",
+                Font = new Font("Segoe UI Semibold", 12.2f, FontStyle.Bold),
                 ForeColor = Color.White,
                 BackColor = Color.Transparent,
                 Location = new Point(20, 18),
@@ -986,126 +987,130 @@ namespace OpenKeyboard
             };
             var lblSub = new Label
             {
-                Text = "Universal HID Bridge · v" + CurrentVersion,
-                Font = new Font("Segoe UI", 8.5f),
-                ForeColor = Color.FromArgb(148, 160, 180),
+                Text = "Local USB HID helper · v" + CurrentVersion,
+                Font = new Font("Segoe UI", 8.2f),
+                ForeColor = Color.FromArgb(138, 150, 170),
                 BackColor = Color.Transparent,
-                Location = new Point(21, 43),
+                Location = new Point(21, 41),
                 AutoSize = true
             };
             Controls.Add(lblTitle);
             Controls.Add(lblSub);
 
-            // Status labels inside the custom-painted rounded glass card (y = 74..150)
+            // Clean 2-column key-value status rows inside the rounded status card (y = 70..158)
+            var lblKey1 = new Label { Text = "Bridge", Font = new Font("Segoe UI", 8.4f), ForeColor = Color.FromArgb(138, 150, 170), BackColor = Color.Transparent, Location = new Point(34, 82), AutoSize = true };
+            var lblKey2 = new Label { Text = "Keyboard", Font = new Font("Segoe UI", 8.4f), ForeColor = Color.FromArgb(138, 150, 170), BackColor = Color.Transparent, Location = new Point(34, 106), AutoSize = true };
+            var lblKey3 = new Label { Text = "Lighting", Font = new Font("Segoe UI", 8.4f), ForeColor = Color.FromArgb(138, 150, 170), BackColor = Color.Transparent, Location = new Point(34, 130), AutoSize = true };
+
             var lblUrl = new Label
             {
-                Text = "BRIDGE   " + _url.TrimEnd('/'),
-                Font = new Font("Consolas", 8.3f),
-                ForeColor = Color.FromArgb(156, 168, 188),
+                Text = _url.Replace("http://", "").TrimEnd('/'),
+                Font = new Font("Consolas", 8.4f),
+                ForeColor = Color.FromArgb(196, 206, 222),
                 BackColor = Color.Transparent,
-                Location = new Point(32, 84),
-                AutoSize = true
+                Location = new Point(108, 82),
+                Size = new Size(190, 18),
+                TextAlign = ContentAlignment.MiddleRight
             };
             _lblDevice = new Label
             {
-                Text = "DEVICE   Scanning...",
-                Font = new Font("Consolas", 8.3f),
-                ForeColor = Color.FromArgb(236, 241, 248),
+                Text = "Scanning...",
+                Font = new Font("Segoe UI Semibold", 8.5f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(240, 244, 250),
                 BackColor = Color.Transparent,
-                Location = new Point(32, 104),
-                Size = new Size(256, 16),
+                Location = new Point(108, 105),
+                Size = new Size(190, 18),
+                TextAlign = ContentAlignment.MiddleRight,
                 AutoEllipsis = true
             };
             _lblRgb = new Label
             {
-                Text = "RGB FX   Idle",
-                Font = new Font("Consolas", 8.3f),
+                Text = "Idle",
+                Font = new Font("Segoe UI Semibold", 8.5f),
                 ForeColor = Color.FromArgb(56, 214, 255),
                 BackColor = Color.Transparent,
-                Location = new Point(32, 124),
-                Size = new Size(256, 16),
+                Location = new Point(108, 129),
+                Size = new Size(190, 18),
+                TextAlign = ContentAlignment.MiddleRight,
                 AutoEllipsis = true
             };
-            Controls.Add(lblUrl);
-            Controls.Add(_lblDevice);
-            Controls.Add(_lblRgb);
+            Controls.AddRange(new Control[] { lblKey1, lblKey2, lblKey3, lblUrl, _lblDevice, _lblRgb });
 
-            // Primary Gradient Pill CTA
+            // Primary Orange CTA
             var btnOpen = new RoundedButton
             {
-                Text = "Open OpenKeyboard Web UI",
-                Location = new Point(20, 164),
-                Size = new Size(280, 38),
+                Text = "Open OpenKeyboard",
+                Location = new Point(20, 174),
+                Size = new Size(292, 38),
                 CornerRadius = 10,
                 FillColor = Color.FromArgb(255, 107, 26),
                 FillColor2 = Color.FromArgb(255, 68, 0),
                 BorderColor = Color.Transparent,
                 ForeColor = Color.FromArgb(12, 14, 18),
-                Font = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold)
+                Font = new Font("Segoe UI Semibold", 9.4f, FontStyle.Bold)
             };
             btnOpen.Click += (s, e) => { OpenBrowser(); Hide(); };
             Controls.Add(btnOpen);
 
-            // Secondary rounded buttons
+            // Clean 2-column secondary actions
             var btnStopRgb = new RoundedButton
             {
                 Text = "Stop RGB FX",
-                Location = new Point(20, 210),
-                Size = new Size(136, 32),
+                Location = new Point(20, 222),
+                Size = new Size(141, 32),
                 CornerRadius = 9,
-                FillColor = Color.FromArgb(26, 31, 42),
-                HoverColor = Color.FromArgb(36, 43, 58),
-                BorderColor = Color.FromArgb(52, 60, 78),
-                ForeColor = Color.FromArgb(226, 232, 242),
-                Font = new Font("Segoe UI", 8.8f, FontStyle.Regular)
+                FillColor = Color.FromArgb(24, 29, 40),
+                HoverColor = Color.FromArgb(34, 41, 56),
+                BorderColor = Color.FromArgb(48, 56, 74),
+                ForeColor = Color.FromArgb(222, 228, 238),
+                Font = new Font("Segoe UI", 8.6f, FontStyle.Regular)
             };
             btnStopRgb.Click += (s, e) => { NativeHid.StopRgbAnimation(); RefreshStatus(); };
             Controls.Add(btnStopRgb);
 
-            var btnExit = new RoundedButton
-            {
-                Text = "Exit Bridge",
-                Location = new Point(164, 210),
-                Size = new Size(136, 32),
-                CornerRadius = 9,
-                FillColor = Color.FromArgb(54, 24, 30),
-                HoverColor = Color.FromArgb(74, 30, 38),
-                BorderColor = Color.FromArgb(110, 44, 52),
-                ForeColor = Color.FromArgb(254, 182, 182),
-                Font = new Font("Segoe UI", 8.8f, FontStyle.Regular)
-            };
-            btnExit.Click += (s, e) => { _onExit(); };
-            Controls.Add(btnExit);
-
-            // Check for Updates button
             _btnCheckUpdate = new RoundedButton
             {
-                Text = "Check for Updates",
-                Location = new Point(20, 250),
-                Size = new Size(280, 32),
+                Text = "Check Updates",
+                Location = new Point(171, 222),
+                Size = new Size(141, 32),
                 CornerRadius = 9,
-                FillColor = Color.FromArgb(22, 27, 38),
-                HoverColor = Color.FromArgb(32, 39, 54),
+                FillColor = Color.FromArgb(24, 29, 40),
+                HoverColor = Color.FromArgb(34, 41, 56),
                 BorderColor = Color.FromArgb(48, 56, 74),
-                ForeColor = Color.FromArgb(180, 200, 230),
+                ForeColor = Color.FromArgb(222, 228, 238),
                 Font = new Font("Segoe UI", 8.6f, FontStyle.Regular)
             };
             _btnCheckUpdate.Click += (s, e) => CheckForUpdates();
             Controls.Add(_btnCheckUpdate);
 
-            // Start with Windows toggle
+            // Footer row: Start with Windows on left, clean Exit button on right
             _chkStartup = new CheckBox
             {
-                Text = "Start OpenKeyboard with Windows",
-                Location = new Point(22, 294),
+                Text = "Start with Windows",
+                Location = new Point(22, 274),
                 AutoSize = true,
                 BackColor = Color.Transparent,
                 ForeColor = Color.FromArgb(148, 160, 180),
-                Font = new Font("Segoe UI", 8.5f),
+                Font = new Font("Segoe UI", 8.4f),
                 Checked = IsStartupEnabled()
             };
             _chkStartup.CheckedChanged += (s, e) => SetStartup(_chkStartup.Checked);
             Controls.Add(_chkStartup);
+
+            var btnExit = new RoundedButton
+            {
+                Text = "Exit Bridge",
+                Location = new Point(226, 269),
+                Size = new Size(86, 28),
+                CornerRadius = 8,
+                FillColor = Color.FromArgb(46, 22, 27),
+                HoverColor = Color.FromArgb(68, 28, 36),
+                BorderColor = Color.FromArgb(98, 40, 48),
+                ForeColor = Color.FromArgb(254, 182, 182),
+                Font = new Font("Segoe UI", 8.3f, FontStyle.Regular)
+            };
+            btnExit.Click += (s, e) => { _onExit(); };
+            Controls.Add(btnExit);
 
             KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) Hide(); };
             Deactivate += (s, e) => Hide();
@@ -1178,14 +1183,18 @@ namespace OpenKeyboard
             TextRenderer.DrawText(g, "ONLINE", new Font("Consolas", 7.6f, FontStyle.Bold), new Rectangle(pillRect.X + 18, pillRect.Y, 50, pillRect.Height), Color.FromArgb(52, 232, 146), TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
 
             // Soft glass status card
-            var cardRect = new Rectangle(20, 74, 280, 76);
+            var cardRect = new Rectangle(20, 70, Width - 40, 88);
             using (var cardPath = RoundedButton.CreateRoundRect(cardRect, 12))
             {
-                using (var br = new LinearGradientBrush(cardRect, Color.FromArgb(26, 31, 43), Color.FromArgb(20, 24, 34), 90f))
+                using (var br = new LinearGradientBrush(cardRect, Color.FromArgb(24, 29, 40), Color.FromArgb(18, 22, 31), 90f))
                     g.FillPath(br, cardPath);
-                using (var pen = new Pen(Color.FromArgb(46, 54, 72), 1f))
+                using (var pen = new Pen(Color.FromArgb(44, 52, 70), 1f))
                     g.DrawPath(pen, cardPath);
             }
+
+            // Subtle horizontal footer divider
+            using (var divPen = new Pen(Color.FromArgb(34, 40, 54), 1f))
+                g.DrawLine(divPen, 20, 262, Width - 20, 262);
 
             // Crisp outer border
             using (var borderPen = new Pen(Color.FromArgb(54, 62, 80), 1f))
@@ -1366,16 +1375,25 @@ namespace OpenKeyboard
 
         public void RefreshStatus()
         {
-            _lblDevice.Text = "DEVICE   " + NativeHid.LastDeviceName;
-            _lblRgb.Text = "RGB FX   " + NativeHid.ActiveRgbMode;
+            _lblDevice.Text = NativeHid.LastDeviceName;
+            _lblRgb.Text = NativeHid.ActiveRgbMode;
         }
 
         public void ShowNearTray()
         {
             RefreshStatus();
-            var wa = Screen.PrimaryScreen.WorkingArea;
-            Location = new Point(wa.Right - Width - 12, wa.Bottom - Height - 12);
+            var screen = Screen.FromPoint(Cursor.Position);
+            var wa = screen.WorkingArea;
+            int x = wa.Right - Width - 12;
+            int y = wa.Bottom - Height - 12;
+            if (x < wa.Left + 8) x = wa.Left + 8;
+            if (y < wa.Top + 8) y = wa.Top + 8;
+            Location = new Point(x, y);
+            TopMost = true;
             Show();
+            // Re-apply after Show() in case Windows adjusted bounds on first display
+            Location = new Point(x, y);
+            BringToFront();
             SetForegroundWindow(Handle);
             Activate();
         }
@@ -1519,7 +1537,18 @@ namespace OpenKeyboard
                     }
                 };
 
-                // Start silently in the system tray (user can open https://openkeyboard.app/ from the tray popup/menu anytime)
+                // Show compact tray panel cleanly above the taskbar when launched manually; stay silent when auto-started with --minimized
+                bool startMinimized = false;
+                if (args != null)
+                {
+                    foreach (var a in args)
+                        if (string.Equals(a, "--minimized", StringComparison.OrdinalIgnoreCase)) startMinimized = true;
+                }
+                if (!startMinimized)
+                {
+                    popup.ShowNearTray();
+                }
+
                 Application.Run();
             }
         }

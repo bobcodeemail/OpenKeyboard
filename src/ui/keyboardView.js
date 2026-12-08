@@ -251,22 +251,6 @@ export class KeyboardView {
     const isKeymapTab = activeTab === 'keymap';
     this.chassisEl.classList.toggle('rgb-mode', isRgbTab);
 
-    // Find the baseline (most common) actuation depth so only customized or selected keys show numbers
-    const depthCounts = new Map();
-    for (const [code, el] of this.keyElements.entries()) {
-      if (el.dataset.omni !== '1') continue;
-      const d = (profile.keys[code] || profile.defaults).actuation.toFixed(1);
-      depthCounts.set(d, (depthCounts.get(d) || 0) + 1);
-    }
-    let baselineDepth = null;
-    let maxCount = 0;
-    for (const [d, c] of depthCounts.entries()) {
-      if (c > maxCount) {
-        maxCount = c;
-        baselineDepth = d;
-      }
-    }
-
     // Map SOCD membership
     const socdMap = new Map();
     profile.socdPairs.forEach((pair, idx) => {
@@ -286,8 +270,8 @@ export class KeyboardView {
       el.style.setProperty('--key-heat', heatColor);
 
       const depthStr = cfg.actuation.toFixed(1);
-      const isCustomized = baselineDepth !== null && depthStr !== baselineDepth;
-      el.classList.toggle('val-muted', !isCustomized && !isSelected && !cfg.rapidTrigger);
+      // Only show actuation numbers on selected keys (or hovered via CSS) so unselected keys stay completely clean
+      el.classList.toggle('val-muted', !isSelected);
 
       const valEl = el.querySelector('.keycap-val');
       if (valEl) {
