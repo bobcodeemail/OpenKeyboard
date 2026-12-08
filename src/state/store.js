@@ -78,9 +78,9 @@ export function createInitialProfiles(modelId = 'apex_pro_tkl') {
 export const QUICK_PRESETS = [
   {
     id: 'valorant_pro',
-    title: 'Valorant / CS2 Counter-Strafe',
-    desc: '0.1mm WASD with Continuous Rapid Trigger + A/D Rapid Tap (SOCD) for instant counter-strafing.',
-    meta: 'WASD 0.1mm · RT 0.1mm · SOCD A/D',
+    title: 'Tactical Shooter (Valorant / CS2)',
+    desc: 'Instant 0.1 mm press on WASD with Rapid Trigger for crisp stops, plus A/D opposing-key priority.',
+    meta: 'WASD 0.1 mm · Rapid Trigger On · A/D Priority',
     apply(profile, modelId) {
       for (const k of getOmniKeys(modelId)) {
         if (WASD_KEYS.includes(k.code)) {
@@ -98,9 +98,9 @@ export const QUICK_PRESETS = [
   },
   {
     id: 'apex_movement',
-    title: 'Apex Legends / Movement FPS',
-    desc: 'Ultra-fast 0.2mm Space, Shift, Ctrl & WASD with 0.15mm Rapid Trigger for superglides & tap-strafes.',
-    meta: 'Movement 0.2mm · RT 0.15mm',
+    title: 'Fast Movement FPS (Apex / Overwatch)',
+    desc: 'Light 0.2 mm actuation on movement, jump, and crouch keys with quick 0.15 mm reset.',
+    meta: 'Movement Keys 0.2 mm · Rapid Trigger 0.15 mm',
     apply(profile, modelId) {
       for (const k of getOmniKeys(modelId)) {
         if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ControlLeft', 'KeyC'].includes(k.code)) {
@@ -113,9 +113,9 @@ export const QUICK_PRESETS = [
   },
   {
     id: 'typing_safe',
-    title: 'Deep Typing & Coding',
-    desc: 'Prevents accidental mistypes with a comfortable 2.4mm actuation across all keys and Rapid Trigger off.',
-    meta: 'All Keys 2.4mm · RT Off',
+    title: 'Everyday Typing & Coding',
+    desc: 'Prevents accidental keypresses with a comfortable 2.4 mm depth across all keys and Rapid Trigger off.',
+    meta: 'All Keys 2.4 mm · Rapid Trigger Off',
     apply(profile, modelId) {
       for (const k of getOmniKeys(modelId)) {
         profile.keys[k.code] = createDefaultKeyConfig(2.4, false, 0.4, false);
@@ -125,9 +125,9 @@ export const QUICK_PRESETS = [
   },
   {
     id: 'all_hair_trigger',
-    title: 'Max Speed Hair-Trigger',
-    desc: 'Every OmniPoint switch set to 0.1mm actuation with 0.1mm Continuous Rapid Trigger.',
-    meta: 'All OmniPoint 0.1mm · RT Max',
+    title: 'Ultra-Light Hair Trigger (All Keys)',
+    desc: 'Sets every magnetic key to the lightest 0.1 mm press with continuous Rapid Trigger enabled.',
+    meta: 'All Magnetic Keys 0.1 mm · Rapid Trigger Max',
     apply(profile, modelId) {
       for (const k of getOmniKeys(modelId)) {
         profile.keys[k.code] = createDefaultKeyConfig(0.1, true, 0.1, true);
@@ -319,6 +319,53 @@ export class AppStore {
     const profile = this.activeProfile;
     const code = this.state.selectedKeys[0] || 'KeyW';
     return profile.keys[code] || profile.defaults;
+  }
+
+  /**
+   * Inspect all selected keys (or all magnetic keys if none selected) so the UI
+   * can accurately display "Mixed" when keys have different actuation or Rapid Trigger values.
+   */
+  getSelectionStats() {
+    const profile = this.activeProfile;
+    const targets =
+      this.state.selectedKeys.length > 0
+        ? this.state.selectedKeys
+        : getOmniKeys(this.state.modelId).map((k) => k.code);
+
+    let actMin = Infinity;
+    let actMax = -Infinity;
+    let rtOnCount = 0;
+    let rtOffCount = 0;
+    let rtSensMin = Infinity;
+    let rtSensMax = -Infinity;
+
+    for (const code of targets) {
+      const cfg = profile.keys[code] || profile.defaults;
+      if (!cfg) continue;
+      if (cfg.actuation < actMin) actMin = cfg.actuation;
+      if (cfg.actuation > actMax) actMax = cfg.actuation;
+      if (cfg.rapidTrigger) rtOnCount++;
+      else rtOffCount++;
+      const s = cfg.rtSensitivity ?? 0.2;
+      if (s < rtSensMin) rtSensMin = s;
+      if (s > rtSensMax) rtSensMax = s;
+    }
+
+    if (!isFinite(actMin)) {
+      actMin = actMax = profile.defaults.actuation;
+      rtSensMin = rtSensMax = profile.defaults.rtSensitivity;
+    }
+
+    return {
+      count: targets.length,
+      actMixed: Math.abs(actMax - actMin) >= 0.05,
+      actMin,
+      actMax,
+      rtMixed: rtOnCount > 0 && rtOffCount > 0,
+      rtSensMixed: Math.abs(rtSensMax - rtSensMin) >= 0.02,
+      rtSensMin,
+      rtSensMax,
+    };
   }
 
   applyQuickPreset(presetId) {

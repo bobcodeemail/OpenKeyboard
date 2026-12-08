@@ -68,7 +68,7 @@
       </div>
 
       <nav class="landing-nav-links" aria-label="Primary">
-        <a href="https://github.com/bobcodeemail/OpenKeyboard#supported-ecosystems--verification-status" target="_blank" rel="noopener" class="nav-link">Supported Devices</a>
+        <button id="btnNavDevices" class="nav-link nav-link-btn">Supported Devices</button>
         <button id="btnNavDownload" class="nav-link nav-link-btn">Download <span class="nav-new-pill">Bridge</span></button>
         <a href="https://github.com/bobcodeemail/OpenKeyboard" target="_blank" rel="noopener" class="nav-link">GitHub</a>
       </nav>
@@ -76,9 +76,8 @@
       <div class="landing-nav-actions">
         <span id="landingBridgePill" class="landing-bridge-pill">
           <span class="conn-dot"></span>
-          <span id="landingBridgeText">Checking Bridge...</span>
+          <span id="landingBridgeText">WebHID Ready</span>
         </span>
-        <button id="btnLandingOpenApp" class="btn btn-primary">Open the app →</button>
       </div>
     </header>
 
@@ -86,22 +85,26 @@
     <main class="landing-hero">
       <div class="hero-badge">
         <span class="hero-badge-dot"></span>
-        <span>Free · Open source · No vendor bloatware</span>
+        <span>Browser configurator · No accounts · No vendor bloat</span>
       </div>
 
-      <h1 class="hero-title">One app for<br />every keyboard.</h1>
+      <h1 class="hero-title">Tune your keyboard.<br />Skip the bloatware.</h1>
 
       <p class="hero-subtitle">
-        Configure actuation, Rapid Trigger, Rapid Tap, and keymaps right in your browser — no accounts, no telemetry, and no vendor bloatware.
+        Adjust how far each key presses before registering, turn on Rapid Trigger for instant resets, and remap keys directly in your browser.
       </p>
 
       <div class="hero-cta-row">
         <button id="btnHeroConnect" class="btn btn-primary btn-lg">Connect your keyboard →</button>
-        <button id="btnHeroDemo" class="btn btn-secondary btn-lg">Explore in Demo Mode</button>
+        <button id="btnHeroDemo" class="btn btn-secondary btn-lg">Try Demo Mode</button>
       </div>
 
-      <div class="hero-compat-note">
-        <span>Works natively in Chrome &amp; Edge (WebHID) · Firefox supported via optional OpenKeyboard Bridge · v0.9.6</span>
+      <div class="hero-compat-bar">
+        <span>Works directly in <strong>Chrome, Edge &amp; Brave</strong></span>
+        <span class="compat-sep">·</span>
+        <span>On <strong>Firefox</strong>? <button id="btnHeroGetBridge" class="inline-link-btn">Get OpenKeyboard Bridge</button></span>
+        <span class="compat-sep">·</span>
+        <span class="mono" style="opacity:0.7;">v0.9.7</span>
       </div>
 
       <!-- Auto-detected USB keyboards (populated live if plugged in!) -->
@@ -125,7 +128,8 @@
     <!-- Bottom Infinite Brand Marquee -->
     <footer class="landing-footer">
       <div class="landing-footer-count">
-        Works with <strong>1,500+</strong> keyboards via <strong>SteelSeries</strong>, <strong>Attack Shark</strong>, <strong>VIA / Vial / QMK</strong>, <strong>Keychron</strong> &amp; <strong>Wooting</strong>.
+        <strong>1 hardware-verified board</strong> (Apex Pro Mini) · <strong>15+ models</strong> in community testing across SteelSeries, Attack Shark, Wooting &amp; VIA/QMK.
+        <button id="btnFooterDevices" class="inline-link-btn" style="margin-left:6px;">Check compatibility →</button>
       </div>
       <div class="brand-marquee">
         <div class="brand-marquee-track">
@@ -169,7 +173,7 @@
 
       <nav class="landing-nav-links">
         <button id="btnDlBackHome" class="nav-link nav-link-btn">← Home</button>
-        <a href="https://github.com/bobcodeemail/OpenKeyboard#supported-ecosystems--verification-status" target="_blank" rel="noopener" class="nav-link">Supported Devices</a>
+        <button id="btnDlDevices" class="nav-link nav-link-btn">Supported Devices</button>
         <a href="https://github.com/bobcodeemail/OpenKeyboard" target="_blank" rel="noopener" class="nav-link">GitHub</a>
       </nav>
 
@@ -228,7 +232,7 @@
           </p>
 
           <div class="bridge-meta-pill">
-            <span>Single standalone .exe · Zero dependencies · v0.9.6</span>
+            <span>Single standalone .exe · Zero dependencies · v0.9.7</span>
           </div>
 
           <div class="bridge-dl-actions">
@@ -247,7 +251,15 @@
           </div>
 
           <div class="bridge-notice-box">
-            OpenKeyboard Bridge isn't code-signed yet, so Windows SmartScreen may show a warning the first time you open it (click <strong>More info → Run anyway</strong>).
+            <strong>Why isn't it code-signed?</strong> Windows Authenticode certificates cost $300+/year for independent projects, so Windows SmartScreen may show a warning on first launch (click <strong>More info → Run anyway</strong>). OpenKeyboard Bridge is compiled directly from the public C# source in this repo — you can verify its SHA-256 hash below or build it yourself with <code>build-exe.ps1</code>.
+          </div>
+
+          <div class="bridge-hash-box">
+            <div class="control-row">
+              <span class="micro-label">SHA-256 CHECKSUM (OpenKeyboard.exe)</span>
+              <button id="btnCopyHash" class="chip-btn">Copy Hash</button>
+            </div>
+            <code id="bridgeSha256" class="bridge-hash-val">Loading checksum from release manifest...</code>
           </div>
 
           <details id="bridgeInstallGuide" class="bridge-details">
@@ -255,12 +267,77 @@
             <ol class="bridge-steps">
               <li>Download <strong>OpenKeyboard.exe</strong> using the button above.</li>
               <li>Close any existing <strong>keyboard software</strong> from the system tray so it doesn't hold the USB interface.</li>
-              <li>Double-click <strong>OpenKeyboard.exe</strong> — it docks in your system tray and opens OpenKeyboard automatically.</li>
-              <li>Optionally enable <strong>Start OpenKeyboard with Windows</strong> inside the tray popup.</li>
+              <li>Double-click <strong>OpenKeyboard.exe</strong> — it starts quietly in your Windows system tray (no browser tabs opened automatically).</li>
+              <li>Return to <strong>openkeyboard.app</strong> and click <strong>Connect your keyboard</strong>.</li>
             </ol>
           </details>
         </div>
       </section>
+    </main>
+  </div>
+
+  <!-- ==================== On-Site Supported Devices Screen ==================== -->
+  <div id="devicesScreen" class="download-screen hidden">
+    <div class="dot-wing dot-wing-left" aria-hidden="true"></div>
+    <div class="dot-wing dot-wing-right" aria-hidden="true"></div>
+
+    <header class="landing-nav">
+      <button id="btnDevLogoHome" class="brand brand-home-btn">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="42" height="24" viewBox="0 0 84 44" fill="none">
+            <rect x="1.5" y="1.5" width="81" height="41" rx="7" fill="#0F1219" stroke="#FF7426" stroke-width="2" />
+            <g fill="#262C3B">
+              <rect x="6" y="6" width="4.2" height="4.5" rx="1" /><rect x="11.4" y="6" width="4.2" height="4.5" rx="1" /><rect x="16.8" y="6" width="4.2" height="4.5" rx="1" /><rect x="22.2" y="6" width="4.2" height="4.5" rx="1" /><rect x="27.6" y="6" width="4.2" height="4.5" rx="1" /><rect x="33" y="6" width="4.2" height="4.5" rx="1" /><rect x="38.4" y="6" width="4.2" height="4.5" rx="1" /><rect x="43.8" y="6" width="4.2" height="4.5" rx="1" /><rect x="49.2" y="6" width="4.2" height="4.5" rx="1" /><rect x="54.6" y="6" width="4.2" height="4.5" rx="1" /><rect x="60" y="6" width="4.2" height="4.5" rx="1" /><rect x="65.4" y="6" width="4.2" height="4.5" rx="1" /><rect x="70.8" y="6" width="7.2" height="4.5" rx="1" />
+              <rect x="6" y="12.2" width="6.2" height="4.5" rx="1" /><rect x="13.4" y="12.2" width="4.2" height="4.5" rx="1" /><rect x="24.2" y="12.2" width="4.2" height="4.5" rx="1" /><rect x="29.6" y="12.2" width="4.2" height="4.5" rx="1" /><rect x="35" y="12.2" width="4.2" height="4.5" rx="1" /><rect x="40.4" y="12.2" width="4.2" height="4.5" rx="1" /><rect x="45.8" y="12.2" width="4.2" height="4.5" rx="1" /><rect x="51.2" y="12.2" width="4.2" height="4.5" rx="1" /><rect x="56.6" y="12.2" width="4.2" height="4.5" rx="1" /><rect x="62" y="12.2" width="4.2" height="4.5" rx="1" /><rect x="67.4" y="12.2" width="4.2" height="4.5" rx="1" /><rect x="72.8" y="12.2" width="5.2" height="4.5" rx="1" />
+              <rect x="6" y="18.4" width="7.4" height="4.5" rx="1" /><rect x="30.8" y="18.4" width="4.2" height="4.5" rx="1" /><rect x="36.2" y="18.4" width="4.2" height="4.5" rx="1" /><rect x="41.6" y="18.4" width="4.2" height="4.5" rx="1" /><rect x="47" y="18.4" width="4.2" height="4.5" rx="1" /><rect x="52.4" y="18.4" width="4.2" height="4.5" rx="1" /><rect x="57.8" y="18.4" width="4.2" height="4.5" rx="1" /><rect x="63.2" y="18.4" width="4.2" height="4.5" rx="1" /><rect x="68.6" y="18.4" width="9.4" height="4.5" rx="1" />
+              <rect x="6" y="24.6" width="9.6" height="4.5" rx="1" /><rect x="16.8" y="24.6" width="4.2" height="4.5" rx="1" /><rect x="22.2" y="24.6" width="4.2" height="4.5" rx="1" /><rect x="27.6" y="24.6" width="4.2" height="4.5" rx="1" /><rect x="33" y="24.6" width="4.2" height="4.5" rx="1" /><rect x="38.4" y="24.6" width="4.2" height="4.5" rx="1" /><rect x="43.8" y="24.6" width="4.2" height="4.5" rx="1" /><rect x="49.2" y="24.6" width="4.2" height="4.5" rx="1" /><rect x="54.6" y="24.6" width="4.2" height="4.5" rx="1" /><rect x="60" y="24.6" width="4.2" height="4.5" rx="1" /><rect x="65.4" y="24.6" width="12.6" height="4.5" rx="1" />
+              <rect x="6" y="30.8" width="5.4" height="4.5" rx="1" /><rect x="12.6" y="30.8" width="5.4" height="4.5" rx="1" /><rect x="19.2" y="30.8" width="5.4" height="4.5" rx="1" /><rect x="25.8" y="30.8" width="27.6" height="4.5" rx="1" /><rect x="54.6" y="30.8" width="5.2" height="4.5" rx="1" /><rect x="61" y="30.8" width="5.2" height="4.5" rx="1" /><rect x="67.4" y="30.8" width="4.6" height="4.5" rx="1" /><rect x="73.2" y="30.8" width="4.8" height="4.5" rx="1" />
+            </g>
+            <g fill="#FF6B1A">
+              <rect x="18.8" y="12.2" width="4.2" height="4.5" rx="1" /><rect x="14.6" y="18.4" width="4.2" height="4.5" rx="1" /><rect x="20" y="18.4" width="4.2" height="4.5" rx="1" /><rect x="25.4" y="18.4" width="4.2" height="4.5" rx="1" />
+            </g>
+          </svg>
+        </div>
+        <span class="brand-name" style="font-size:15px;">OpenKeyboard</span>
+      </button>
+
+      <nav class="landing-nav-links">
+        <button id="btnDevBackHome" class="nav-link nav-link-btn">← Home</button>
+        <button id="btnDevDownload" class="nav-link nav-link-btn">Download <span class="nav-new-pill">Bridge</span></button>
+        <a href="https://github.com/bobcodeemail/OpenKeyboard" target="_blank" rel="noopener" class="nav-link">GitHub</a>
+      </nav>
+
+      <div class="landing-nav-actions">
+        <button id="btnDevTryDemo" class="btn btn-secondary">Try Demo</button>
+      </div>
+    </header>
+
+    <main class="download-body">
+      <div class="download-hero">
+        <div class="download-eyebrow">Hardware Compatibility</div>
+        <h1 class="download-title">Supported Keyboards</h1>
+        <p class="download-sub">
+          We only mark a board <strong>Verified</strong> after it has been tested on physical hardware. Models labeled <strong>Community Testing</strong> have their protocol implemented and need a quick hardware check — click <strong>Verify / Report</strong> inside the app after testing yours.
+        </p>
+      </div>
+
+      <div class="devices-toolbar">
+        <input id="deviceSearchInput" type="search" class="hex-input" style="max-width:340px;" placeholder="Search brand, model, or VID:PID..." />
+        <div class="preset-strip" id="deviceFilterPills">
+          <button class="chip-btn active" data-dev-filter="all">All</button>
+          <button class="chip-btn" data-dev-filter="verified">Verified</button>
+          <button class="chip-btn" data-dev-filter="untested">Community Testing</button>
+        </div>
+      </div>
+
+      <div id="devicesCatalogGrid" class="devices-grid"></div>
+
+      <div class="bridge-notice-box" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+        <div>
+          <strong>Don't see your keyboard?</strong> Open a device request with your brand, model, and USB VID:PID so we can prioritize its driver.
+        </div>
+        <a href="https://github.com/bobcodeemail/OpenKeyboard/issues/new?template=device-request.yml" target="_blank" rel="noopener" class="btn btn-secondary" style="text-decoration:none;">Request a Keyboard →</a>
+      </div>
     </main>
   </div>
 
@@ -300,9 +377,9 @@
 
         <div class="divider-v"></div>
 
-        <!-- Active Keyboard Indicator (auto-reflects chosen or connected keyboard) -->
-        <div class="active-kb-pill" title="Active keyboard layout">
-          <span class="micro-label">KEYBOARD</span>
+        <!-- Active Keyboard Status (read-only indicator, never mistaken for a dropdown) -->
+        <div class="active-kb-status" title="Currently active keyboard">
+          <span id="activeKeyboardModeTag" class="kb-mode-tag">DEMO</span>
           <span id="activeKeyboardName" class="active-kb-name">SteelSeries Apex Pro Mini</span>
         </div>
 
@@ -312,7 +389,7 @@
 
       <div class="topbar-right">
         <button id="btnVerifyDevice" class="chip-btn verify-pill hidden" title="Test this keyboard and send a verification report to GitHub">⚠ Untested · Verify / Report</button>
-        <button id="btnCheckUpdates" class="chip-btn" title="Check GitHub for a newer version of OpenKeyboard">v0.9.6 · Check Updates</button>
+        <button id="btnCheckUpdates" class="chip-btn" title="Check GitHub for a newer version of OpenKeyboard">v0.9.7 · Check Updates</button>
 
         <div id="connectionBadge" class="conn-badge demo" title="Connection status">
           <span class="conn-dot"></span>
@@ -327,13 +404,13 @@
           <span id="btnConnectText">Connect USB</span>
         </button>
 
-        <button id="btnSaveKeyboard" class="btn btn-primary" title="Save active profile to keyboard onboard memory">
+        <button id="btnSaveKeyboard" class="btn btn-secondary" title="Connect a USB keyboard to flash real hardware (currently in Demo Mode)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z" />
             <polyline points="17 21 17 13 7 13 7 21" />
             <polyline points="7 3 7 8 15 8" />
           </svg>
-          <span>Save to Keyboard</span>
+          <span id="btnSaveText">Simulate Flash (Demo)</span>
           <span id="dirtyDot" class="dirty-dot hidden"></span>
         </button>
       </div>

@@ -8,6 +8,7 @@ import { SteelSeriesHidDriver } from './hid/steelseriesHid.js';
 import { KeyboardView } from './ui/keyboardView.js';
 import { SwitchVisualizer } from './ui/switchVisualizer.js';
 import {
+  DEVICE_CATALOG,
   classifyHidInterface,
   groupSupportedKeyboards,
   buildVerificationIssueUrl,
@@ -19,6 +20,7 @@ const hid = new SteelSeriesHidDriver();
 
 // DOM references
 const activeKeyboardName = document.getElementById('activeKeyboardName');
+const activeKeyboardModeTag = document.getElementById('activeKeyboardModeTag');
 const profileBar = document.getElementById('profileBar');
 const connectionBadge = document.getElementById('connectionBadge');
 const connectionLabel = document.getElementById('connectionLabel');
@@ -27,20 +29,37 @@ const btnConnectText = document.getElementById('btnConnectText');
 const btnCheckUpdates = document.getElementById('btnCheckUpdates');
 const btnVerifyDevice = document.getElementById('btnVerifyDevice');
 const btnSaveKeyboard = document.getElementById('btnSaveKeyboard');
+const btnSaveText = document.getElementById('btnSaveText');
 
-const APP_VERSION = '0.9.6';
+const APP_VERSION = '0.9.7';
 const VERSION_MANIFEST_URL = 'https://raw.githubusercontent.com/bobcodeemail/OpenKeyboard/main/version.json';
 const GITHUB_RELEASES_API = 'https://api.github.com/repos/bobcodeemail/OpenKeyboard/releases/latest';
 const landingScreen = document.getElementById('landingScreen');
 const downloadScreen = document.getElementById('downloadScreen');
+const devicesScreen = document.getElementById('devicesScreen');
 const appShell = document.getElementById('app');
+const controlDeck = document.querySelector('.control-deck');
+const deckVisualizer = document.querySelector('.deck-visualizer');
 const btnBackHome = document.getElementById('btnBackHome');
 const btnTopHome = document.getElementById('btnTopHome');
+const btnNavDevices = document.getElementById('btnNavDevices');
+const btnFooterDevices = document.getElementById('btnFooterDevices');
+const btnHeroGetBridge = document.getElementById('btnHeroGetBridge');
 const btnNavDownload = document.getElementById('btnNavDownload');
 const btnDlLogoHome = document.getElementById('btnDlLogoHome');
 const btnDlBackHome = document.getElementById('btnDlBackHome');
+const btnDlDevices = document.getElementById('btnDlDevices');
 const btnDlOpenApp = document.getElementById('btnDlOpenApp');
 const btnDlHeroOpenApp = document.getElementById('btnDlHeroOpenApp');
+const btnDevLogoHome = document.getElementById('btnDevLogoHome');
+const btnDevBackHome = document.getElementById('btnDevBackHome');
+const btnDevDownload = document.getElementById('btnDevDownload');
+const btnDevTryDemo = document.getElementById('btnDevTryDemo');
+const deviceSearchInput = document.getElementById('deviceSearchInput');
+const deviceFilterPills = document.getElementById('deviceFilterPills');
+const devicesCatalogGrid = document.getElementById('devicesCatalogGrid');
+const bridgeSha256El = document.getElementById('bridgeSha256');
+const btnCopyHash = document.getElementById('btnCopyHash');
 const btnLandingOpenApp = document.getElementById('btnLandingOpenApp');
 const btnHeroConnect = document.getElementById('btnHeroConnect');
 const btnHeroDemo = document.getElementById('btnHeroDemo');
@@ -136,16 +155,43 @@ function renderConnectionState() {
         btnVerifyDevice.classList.add('verify-pill');
       }
     }
+    if (btnSaveKeyboard && btnSaveText) {
+      btnSaveKeyboard.className = 'btn btn-primary';
+      btnSaveText.textContent = 'Save to Keyboard';
+      btnSaveKeyboard.title = 'Save active profile to keyboard onboard memory';
+    }
+    if (activeKeyboardModeTag) {
+      activeKeyboardModeTag.textContent = 'USB';
+      activeKeyboardModeTag.classList.add('live');
+    }
   } else if (hid.bridgeAvailable) {
     connectionBadge.className = 'conn-badge demo';
     connectionLabel.textContent = 'Bridge Ready · Demo';
     btnConnectText.textContent = 'Connect USB';
     if (btnVerifyDevice) btnVerifyDevice.classList.add('hidden');
+    if (btnSaveKeyboard && btnSaveText) {
+      btnSaveKeyboard.className = 'btn btn-secondary';
+      btnSaveText.textContent = 'Simulate Flash (Demo)';
+      btnSaveKeyboard.title = 'Connect a USB keyboard to flash real hardware (currently in Demo Mode)';
+    }
+    if (activeKeyboardModeTag) {
+      activeKeyboardModeTag.textContent = 'DEMO';
+      activeKeyboardModeTag.classList.remove('live');
+    }
   } else {
     connectionBadge.className = 'conn-badge demo';
-    connectionLabel.textContent = hid.isWebHidSupported ? 'Demo Mode' : 'Demo (Start Bridge)';
+    connectionLabel.textContent = hid.isWebHidSupported ? 'Demo Mode' : 'Demo (Get Bridge)';
     btnConnectText.textContent = 'Connect USB';
     if (btnVerifyDevice) btnVerifyDevice.classList.add('hidden');
+    if (btnSaveKeyboard && btnSaveText) {
+      btnSaveKeyboard.className = 'btn btn-secondary';
+      btnSaveText.textContent = 'Simulate Flash (Demo)';
+      btnSaveKeyboard.title = 'Connect a USB keyboard to flash real hardware (currently in Demo Mode)';
+    }
+    if (activeKeyboardModeTag) {
+      activeKeyboardModeTag.textContent = 'DEMO';
+      activeKeyboardModeTag.classList.remove('live');
+    }
   }
 }
 
@@ -164,6 +210,11 @@ function renderDeck() {
 
   visTargetLabel.textContent = scopeLabel;
   visualizer.setConfig(cfg);
+
+  // Only show the switch travel telemetry panel on tabs where switch depth is relevant
+  const showTelemetry = tab === 'actuation' || tab === 'rapid_trigger';
+  if (deckVisualizer) deckVisualizer.classList.toggle('hidden', !showTelemetry);
+  if (controlDeck) controlDeck.classList.toggle('single-col', !showTelemetry);
 
   if (tab === 'actuation') renderActuationTab(cfg, scopeLabel);
   else if (tab === 'rapid_trigger') renderRapidTriggerTab(cfg, scopeLabel);
@@ -184,8 +235,13 @@ function scheduleLiveActuation() {
 }
 
 function renderActuationTab(cfg, scopeLabel) {
+  const stats = store.getSelectionStats();
   const tierLabel = (mm) =>
     mm <= 0.4 ? 'Hair-Trigger Esports' : mm <= 1.5 ? 'Fast Gaming' : mm <= 2.4 ? 'Balanced' : 'Deep Anti-Mistype';
+
+  const badgeText = stats.actMixed
+    ? `Mixed (${stats.actMin.toFixed(1)}–${stats.actMax.toFixed(1)} mm)`
+    : `${cfg.actuation.toFixed(1)} mm`;
 
   deckPrimary.innerHTML = `
     <div class="panel-header">
@@ -193,14 +249,20 @@ function renderActuationTab(cfg, scopeLabel) {
         <h2 class="panel-title">Actuation Point</h2>
         <p class="panel-subtitle">Adjust how far down a key travels before registering · <strong>${scopeLabel}</strong></p>
       </div>
-      <span id="actValBadge" class="value-badge">${cfg.actuation.toFixed(1)} mm</span>
+      <span id="actValBadge" class="value-badge">${badgeText}</span>
     </div>
+
+    ${
+      stats.actMixed
+        ? `<div id="actMixedNotice" class="mixed-notice">Selected keys have different depths (${stats.actMin.toFixed(1)} mm – ${stats.actMax.toFixed(1)} mm). Adjusting the slider or clicking a preset will set all ${stats.count} selected keys to the same value.</div>`
+        : ''
+    }
 
     <div class="control-card">
       <div class="control-row">
         <span class="micro-label">MAGNETIC ACTUATION DEPTH (0.1 MM – 4.0 MM)</span>
         <span id="actTierLabel" class="mono" style="font-size:11px; color:var(--text-secondary)">
-          ${tierLabel(cfg.actuation)}
+          ${stats.actMixed ? 'Mixed Selection' : tierLabel(cfg.actuation)}
         </span>
       </div>
 
@@ -213,7 +275,7 @@ function renderActuationTab(cfg, scopeLabel) {
         ${[0.1, 0.2, 0.4, 0.8, 1.2, 1.8, 2.4, 3.6]
           .map(
             (v) =>
-              `<button class="chip-btn ${Math.abs(cfg.actuation - v) < 0.05 ? 'active' : ''}" data-act-preset="${v}">${v.toFixed(1)}mm</button>`
+              `<button class="chip-btn ${!stats.actMixed && Math.abs(cfg.actuation - v) < 0.05 ? 'active' : ''}" data-act-preset="${v}">${v.toFixed(1)}mm</button>`
           )
           .join('')}
       </div>
@@ -225,7 +287,7 @@ function renderActuationTab(cfg, scopeLabel) {
           <div style="font-weight:600; font-size:13px;">Quick Rapid Trigger Toggle</div>
           <div style="font-size:11.5px; color:var(--text-secondary);">Dynamically reset &amp; re-actuate selected keys based on travel direction.</div>
         </div>
-        <button id="quickRtToggle" class="switch-btn ${cfg.rapidTrigger ? 'on' : ''}" aria-label="Toggle Rapid Trigger"></button>
+        <button id="quickRtToggle" class="switch-btn ${!stats.rtMixed && cfg.rapidTrigger ? 'on' : ''}" aria-label="Toggle Rapid Trigger"></button>
       </div>
     </div>
   `;
@@ -240,6 +302,8 @@ function renderActuationTab(cfg, scopeLabel) {
     store.updateSelectedKeys({ actuation: val }, true);
     if (actValBadge) actValBadge.textContent = `${val.toFixed(1)} mm`;
     if (actTierLabel) actTierLabel.textContent = tierLabel(val);
+    const mixedBanner = document.getElementById('actMixedNotice');
+    if (mixedBanner) mixedBanner.remove();
     dirtyDot.classList.remove('hidden');
     deckPrimary.querySelectorAll('[data-act-preset]').forEach((b) => {
       b.classList.toggle('active', Math.abs(parseFloat(b.dataset.actPreset) - val) < 0.05);
@@ -267,13 +331,22 @@ function renderActuationTab(cfg, scopeLabel) {
 }
 
 function renderRapidTriggerTab(cfg, scopeLabel) {
+  const stats = store.getSelectionStats();
+  const rtBadge = stats.rtMixed
+    ? 'Mixed (On / Off)'
+    : !cfg.rapidTrigger
+    ? 'OFF'
+    : stats.rtSensMixed
+    ? `Mixed (${stats.rtSensMin.toFixed(2)}–${stats.rtSensMax.toFixed(2)} mm)`
+    : `${cfg.rtSensitivity.toFixed(2)} mm`;
+
   deckPrimary.innerHTML = `
     <div class="panel-header">
       <div>
         <h2 class="panel-title">Rapid Trigger</h2>
         <p class="panel-subtitle">Eliminate fixed reset delay for instant counter-strafing · <strong>${scopeLabel}</strong></p>
       </div>
-      <span id="rtValBadge" class="value-badge cyan">${cfg.rapidTrigger ? `${cfg.rtSensitivity.toFixed(2)} mm` : 'OFF'}</span>
+      <span id="rtValBadge" class="value-badge cyan">${rtBadge}</span>
     </div>
 
     <div class="control-card">
@@ -1153,7 +1226,10 @@ btnConnectHid.addEventListener('click', async () => {
   if (!isLocalOrigin && hid.isWebHidSupported && !hid.bridgeAvailable) {
     try {
       const res = await hid.connectWebHid();
-      if (!res) return;
+      if (!res) {
+        showToast('No keyboard selected. Plug in via USB (not Bluetooth) and close any vendor keyboard software before retrying.', 'info');
+        return;
+      }
       store.setModel(inferModelForDevice(res, res.detectedModelId), res.productName);
       showToast(`Connected to ${res.productName} via WebHID!`, 'success');
     } catch (err) {
@@ -1398,6 +1474,7 @@ function startCarouselLoop() {
 function enterConfigurator() {
   if (landingScreen) landingScreen.classList.add('hidden');
   if (downloadScreen) downloadScreen.classList.add('hidden');
+  if (devicesScreen) devicesScreen.classList.add('hidden');
   if (appShell) appShell.classList.remove('hidden');
   renderAll();
 }
@@ -1405,6 +1482,7 @@ function enterConfigurator() {
 function showLanding() {
   if (appShell) appShell.classList.add('hidden');
   if (downloadScreen) downloadScreen.classList.add('hidden');
+  if (devicesScreen) devicesScreen.classList.add('hidden');
   if (landingScreen) landingScreen.classList.remove('hidden');
   scanLandingUsbDevices();
 }
@@ -1412,10 +1490,99 @@ function showLanding() {
 function showDownload() {
   if (appShell) appShell.classList.add('hidden');
   if (landingScreen) landingScreen.classList.add('hidden');
+  if (devicesScreen) devicesScreen.classList.add('hidden');
   if (downloadScreen) {
     downloadScreen.classList.remove('hidden');
     downloadScreen.scrollTop = 0;
   }
+  loadBridgeHash();
+}
+
+let activeDeviceFilter = 'all';
+function renderSupportedDevicesList() {
+  if (!devicesCatalogGrid) return;
+  const q = (deviceSearchInput?.value || '').trim().toLowerCase();
+
+  const entries = [
+    ...Object.entries(DEVICE_CATALOG).map(([vidPid, info]) => ({
+      vidPid,
+      name: info.name,
+      driver: info.driver,
+      status: info.status,
+      capabilities: info.capabilities,
+    })),
+    {
+      vidPid: 'UsagePage 0xFF60',
+      name: 'VIA / Vial / QMK Keyboards (Keychron, NuPhy, Custom)',
+      driver: 'via',
+      status: 'untested',
+      capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: true },
+    },
+  ];
+
+  const filtered = entries.filter((item) => {
+    if (activeDeviceFilter === 'verified' && item.status !== 'verified') return false;
+    if (activeDeviceFilter === 'untested' && item.status === 'verified') return false;
+    if (q && !`${item.name} ${item.vidPid} ${item.driver}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    devicesCatalogGrid.innerHTML = `<div style="color:var(--text-muted); padding:20px;">No keyboards match "${q}".</div>`;
+    return;
+  }
+
+  devicesCatalogGrid.innerHTML = filtered
+    .map((item) => {
+      const isVer = item.status === 'verified';
+      const caps = [];
+      if (item.capabilities.actuation) caps.push('Actuation');
+      if (item.capabilities.rapidTrigger) caps.push('Rapid Trigger');
+      if (item.capabilities.socd) caps.push('Rapid Tap');
+      if (item.capabilities.keymap) caps.push('Keymaps');
+      if (item.capabilities.rgb) caps.push('Lighting');
+      return `
+        <div class="device-catalog-card ${isVer ? 'verified' : ''}">
+          <div class="device-catalog-top">
+            <span class="device-catalog-name">${item.name}</span>
+            <span class="${isVer ? 'badge-verified' : 'badge-untested'}">${isVer ? 'VERIFIED' : 'TESTING'}</span>
+          </div>
+          <div class="device-catalog-meta">${item.vidPid} · ${item.driver.toUpperCase()}</div>
+          <div class="device-cap-row">
+            ${caps.map((c) => `<span class="device-cap-pill">${c}</span>`).join('')}
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function showDevices() {
+  if (appShell) appShell.classList.add('hidden');
+  if (landingScreen) landingScreen.classList.add('hidden');
+  if (downloadScreen) downloadScreen.classList.add('hidden');
+  if (devicesScreen) {
+    devicesScreen.classList.remove('hidden');
+    devicesScreen.scrollTop = 0;
+  }
+  renderSupportedDevicesList();
+}
+
+async function loadBridgeHash() {
+  if (!bridgeSha256El) return;
+  try {
+    const res = await fetch(`${VERSION_MANIFEST_URL}?t=${Date.now()}`, { cache: 'no-store' });
+    if (res.ok) {
+      const m = await res.json();
+      if (m.sha256) {
+        bridgeSha256El.textContent = m.sha256;
+        return;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  bridgeSha256El.textContent = 'Check GitHub Releases page for the latest SHA-256 hash.';
 }
 
 async function scanLandingUsbDevices() {
@@ -1496,11 +1663,39 @@ if (btnLandingOpenApp) btnLandingOpenApp.addEventListener('click', enterDemoWith
 if (btnHeroDemo) btnHeroDemo.addEventListener('click', enterDemoWithActiveCarousel);
 if (btnBackHome) btnBackHome.addEventListener('click', showLanding);
 if (btnTopHome) btnTopHome.addEventListener('click', showLanding);
+if (btnNavDevices) btnNavDevices.addEventListener('click', showDevices);
+if (btnFooterDevices) btnFooterDevices.addEventListener('click', showDevices);
+if (btnDlDevices) btnDlDevices.addEventListener('click', showDevices);
+if (btnHeroGetBridge) btnHeroGetBridge.addEventListener('click', showDownload);
 if (btnNavDownload) btnNavDownload.addEventListener('click', showDownload);
 if (btnDlLogoHome) btnDlLogoHome.addEventListener('click', showLanding);
 if (btnDlBackHome) btnDlBackHome.addEventListener('click', showLanding);
 if (btnDlOpenApp) btnDlOpenApp.addEventListener('click', enterDemoWithActiveCarousel);
 if (btnDlHeroOpenApp) btnDlHeroOpenApp.addEventListener('click', enterDemoWithActiveCarousel);
+if (btnDevLogoHome) btnDevLogoHome.addEventListener('click', showLanding);
+if (btnDevBackHome) btnDevBackHome.addEventListener('click', showLanding);
+if (btnDevDownload) btnDevDownload.addEventListener('click', showDownload);
+if (btnDevTryDemo) btnDevTryDemo.addEventListener('click', enterDemoWithActiveCarousel);
+if (deviceSearchInput) deviceSearchInput.addEventListener('input', renderSupportedDevicesList);
+if (deviceFilterPills) {
+  deviceFilterPills.querySelectorAll('[data-dev-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeDeviceFilter = btn.dataset.devFilter;
+      deviceFilterPills.querySelectorAll('[data-dev-filter]').forEach((b) => b.classList.toggle('active', b === btn));
+      renderSupportedDevicesList();
+    });
+  });
+}
+if (btnCopyHash && bridgeSha256El) {
+  btnCopyHash.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(bridgeSha256El.textContent.trim());
+      showToast('Copied SHA-256 checksum to clipboard.', 'success');
+    } catch {
+      showToast('Select and copy the hash manually.', 'info');
+    }
+  });
+}
 if (btnHeroConnect) {
   btnHeroConnect.addEventListener('click', async () => {
     const isLocalOrigin = ['localhost', '127.0.0.1'].includes(window.location.hostname);
@@ -1509,7 +1704,10 @@ if (btnHeroConnect) {
     if (!isLocalOrigin && hid.isWebHidSupported && !hid.bridgeAvailable) {
       try {
         const res = await hid.connectWebHid();
-        if (!res) return;
+        if (!res) {
+          showToast('No keyboard selected. Plug in via USB (not Bluetooth) and close any vendor keyboard software before retrying.', 'info');
+          return;
+        }
         store.setModel(inferModelForDevice(res, res.detectedModelId), res.productName);
         enterConfigurator();
         showToast(`Connected to ${res.productName} via WebHID!`, 'success');
