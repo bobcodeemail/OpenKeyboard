@@ -76,15 +76,6 @@ powershell -ExecutionPolicy Bypass -File .\build-exe.ps1
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/PROTOCOLS.md](docs/PROTOCOLS.md) for driver structure, safe flash rules, and how to submit a hardware verification report.
 
-## Star history
-
-<a href="https://star-history.com/#bobcodeemail/OpenKeyboard&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=bobcodeemail/OpenKeyboard&type=Date&theme=dark"/>
-    <img src="https://api.star-history.com/svg?repos=bobcodeemail/OpenKeyboard&type=Date" alt="Star history chart"/>
-  </picture>
-</a>
-
 ## License
 
 [MIT](LICENSE)

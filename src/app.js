@@ -120,14 +120,31 @@ const visualizer = new SwitchVisualizer(
 function showToast(message, type = 'info', durationMs = 3400) {
   const el = document.createElement('div');
   el.className = `toast ${type}`;
-  el.textContent = message;
-  toastContainer.appendChild(el);
-  setTimeout(() => {
+  const textSpan = document.createElement('span');
+  textSpan.textContent = message;
+  el.appendChild(textSpan);
+
+  const dismiss = () => {
     el.style.opacity = '0';
     el.style.transform = 'translateY(6px)';
     el.style.transition = 'all 0.2s ease';
     setTimeout(() => el.remove(), 220);
-  }, durationMs);
+  };
+
+  if (durationMs === 0 || durationMs >= 6000) {
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'toast-close';
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'Dismiss notification');
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', dismiss);
+    el.appendChild(closeBtn);
+  }
+
+  toastContainer.appendChild(el);
+  if (durationMs > 0) {
+    setTimeout(dismiss, durationMs);
+  }
 }
 
 /* ==================== Top Bar & Navigation ==================== */
@@ -182,7 +199,7 @@ function renderConnectionState() {
     btnConnectText.textContent = 'Connect USB';
     if (btnVerifyDevice) btnVerifyDevice.classList.add('hidden');
     if (btnSaveKeyboard && btnSaveText) {
-      btnSaveKeyboard.className = 'btn btn-secondary';
+      btnSaveKeyboard.className = 'btn btn-demo-muted';
       btnSaveText.textContent = 'Simulate Flash (Demo)';
       btnSaveKeyboard.title = 'Connect a USB keyboard to flash real hardware (currently in Demo Mode)';
     }
@@ -196,7 +213,7 @@ function renderConnectionState() {
     btnConnectText.textContent = 'Connect USB';
     if (btnVerifyDevice) btnVerifyDevice.classList.add('hidden');
     if (btnSaveKeyboard && btnSaveText) {
-      btnSaveKeyboard.className = 'btn btn-secondary';
+      btnSaveKeyboard.className = 'btn btn-demo-muted';
       btnSaveText.textContent = 'Simulate Flash (Demo)';
       btnSaveKeyboard.title = 'Connect a USB keyboard to flash real hardware (currently in Demo Mode)';
     }
@@ -796,7 +813,7 @@ function renderKeymapTab(scopeLabel) {
           Selected keycode: <strong id="viaSelectedLabel" style="color:var(--text-primary);">${activeKcObj.label}</strong>
           <span class="mono" style="color:var(--text-muted); margin-left:6px;">0x${activeKcObj.code.toString(16).padStart(4, '0').toUpperCase()}</span>
         </div>
-        <button id="btnApplyViaKey" class="btn ${isVia ? 'btn-primary' : 'btn-secondary'}">${isVia ? 'Write Keycode Live' : 'Simulate Keycode (Demo)'}</button>
+        <button id="btnApplyViaKey" class="btn ${isVia ? 'btn-primary' : 'btn-demo-muted'}">${isVia ? 'Write Keycode Live' : 'Simulate Keycode (Demo)'}</button>
       </div>
       <div style="font-size:11px; color:var(--text-muted);">
         ${
@@ -1355,13 +1372,13 @@ btnConnectHid.addEventListener('click', async () => {
     try {
       const res = await hid.connectWebHid();
       if (!res) {
-        showToast('No keyboard selected. Plug in via USB (not Bluetooth) and close vendor software. On Firefox, run OpenKeyboard-Bridge.exe.', 'info', 7500);
+        showToast('No keyboard selected. Plug in via USB (not Bluetooth) and close vendor software. On Firefox, run OpenKeyboard-Bridge.exe.', 'info', 0);
         return;
       }
       store.setModel(inferModelForDevice(res, res.detectedModelId), res.productName);
       showToast(`Connected to ${res.productName} via WebHID!`, 'success');
     } catch (err) {
-      showToast(err.message || 'WebHID connection cancelled or blocked. Close vendor software and retry, or run OpenKeyboard-Bridge.exe.', 'warn', 7500);
+      showToast(err.message || 'WebHID connection cancelled or blocked. Close vendor software and retry, or run OpenKeyboard-Bridge.exe.', 'warn', 0);
     }
     return;
   }
@@ -1380,7 +1397,7 @@ btnConnectHid.addEventListener('click', async () => {
     store.setModel(inferModelForDevice(res, res.detectedModelId), res.productName);
     showToast(`Connected to ${res.productName} via WebHID!`, 'success');
   } catch (err) {
-    showToast(err.message || 'Could not connect. On Firefox, download and run OpenKeyboard-Bridge.exe (see Bridge tab above).', 'warn', 7500);
+    showToast(err.message || 'Could not connect. On Firefox, download and run OpenKeyboard-Bridge.exe (see Download Bridge above).', 'warn', 0);
   }
 });
 
@@ -1904,14 +1921,14 @@ if (btnHeroConnect) {
       try {
         const res = await hid.connectWebHid();
         if (!res) {
-          showToast('No keyboard selected. Plug in via USB (not Bluetooth) and close vendor software. On Firefox, run OpenKeyboard-Bridge.exe.', 'info', 7500);
+          showToast('No keyboard selected. Plug in via USB (not Bluetooth) and close vendor software. On Firefox, run OpenKeyboard-Bridge.exe.', 'info', 0);
           return;
         }
         store.setModel(inferModelForDevice(res, res.detectedModelId), res.productName);
         enterConfigurator();
         showToast(`Connected to ${res.productName} via WebHID!`, 'success');
       } catch (err) {
-        showToast(err.message || 'WebHID connection cancelled or blocked. Close vendor software and retry, or run OpenKeyboard-Bridge.exe.', 'warn', 7500);
+        showToast(err.message || 'WebHID connection cancelled or blocked. Close vendor software and retry, or run OpenKeyboard-Bridge.exe.', 'warn', 0);
       }
       return;
     }
@@ -1927,7 +1944,7 @@ if (btnHeroConnect) {
         enterConfigurator();
         showToast(`Connected to ${res.productName} via WebHID!`, 'success');
       } catch (err) {
-        showToast(err.message || 'On Firefox, download and run OpenKeyboard-Bridge.exe to connect via Local HID Bridge.', 'warn', 7500);
+        showToast(err.message || 'On Firefox, download and run OpenKeyboard-Bridge.exe to connect via Local HID Bridge.', 'warn', 0);
       }
     }
   });
