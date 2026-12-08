@@ -604,36 +604,39 @@ export class SteelSeriesHidDriver {
     // Use live read-modify-write blob from the connected keyboard (fallback to template in Demo Mode)
     const blob = baseBlob ? new Uint8Array(baseBlob) : decodeBase64Bytes(APEX_PRO_MINI_TEMPLATE_B64);
 
-    // Map all 68 physical slots cleanly using our decoded Apex Pro Mini flash layout:
+    // Map all 68 physical slots by their EXACT USB HID code stored in blob[83 + slot * 5]!
+    // This eliminates any off-by-one shift across ISO/ANSI slots (e.g. W=slot 16, A=29, S=30, D=31, Space=60, Bksp=67).
     //   @786..853   (0x0312): Primary Actuation (raw Hall byte: ~56.5 * mm)
     //   @856..923   (0x0358): Actuation Release / Hysteresis
     //   @1066..1133 (0x042A): Rapid Trigger Enable (0x00 = OFF, 0x02 = ON)
     //   @1136..1203 (0x0470): Rapid Trigger Sensitivity (0x01 = 0.1mm .. 0x28 = 4.0mm)
+    const cfgByHidForBlob = new Map();
+    for (const keyDef of omniKeys) {
+      const cfg = profile.keys[keyDef.code] || profile.defaults;
+      cfgByHidForBlob.set(keyDef.hid, cfg);
+      if (keyDef.hid === 0x65) cfgByHidForBlob.set(0xe7, cfg);
+      if (keyDef.hid === 0x31) cfgByHidForBlob.set(0x32, cfg); // ANSI Backslash -> ISO #/~
+    }
+
     const fallbackActRaw = actuationMmToRaw(profile.defaults?.actuation || 1.8);
     const fallbackRtEnable = profile.defaults?.rapidTrigger ? 0x02 : 0x00;
     const fallbackRtSens = Math.max(1, Math.min(40, Math.round((profile.defaults?.rtSensitivity || 0.2) * 10)));
 
-    // Write all 68 primary actuation & release slots (786..853 and 856..923)
-    for (let i = 0; i < 68; i++) {
-      const keyDef = omniKeys[i];
-      const cfg = keyDef ? (profile.keys[keyDef.code] || profile.defaults) : null;
+    for (let slot = 0; slot < 68; slot++) {
+      const slotHid = blob[83 + slot * 5];
+      if (UNPOPULATED_ISO_HIDS.has(slotHid)) continue; // Leave unpopulated ISO slots untouched
+      const cfg = cfgByHidForBlob.get(slotHid);
       const actRaw = cfg ? actuationMmToRaw(cfg.actuation) : fallbackActRaw;
       const relRaw = releaseByteForActuation(actRaw);
-      blob[786 + i] = actRaw & 0xff;
-      blob[856 + i] = relRaw & 0xff;
-    }
-
-    // Write Rapid Trigger Enable (1066..1133) & Sensitivity (1136..1203)
-    for (let i = 0; i < ACTUATION_OFFSETS.length; i++) {
-      const keyDef = omniKeys[i];
-      const cfg = keyDef ? (profile.keys[keyDef.code] || profile.defaults) : null;
       const rtEnable = cfg ? (cfg.rapidTrigger ? 0x02 : 0x00) : fallbackRtEnable;
       const rtSens = cfg
         ? Math.max(1, Math.min(40, Math.round((cfg.rtSensitivity || 0.2) * 10)))
         : fallbackRtSens;
 
-      blob[RAPID_TRIGGER_OFFSETS[i]] = rtEnable & 0xff; // 1066..1133 = RT Enable
-      blob[ACTUATION_OFFSETS[i]] = rtSens & 0xff; // 1136..1203 = RT Sensitivity
+      blob[786 + slot] = actRaw & 0xff;
+      blob[856 + slot] = relRaw & 0xff;
+      blob[1066 + slot] = rtEnable & 0xff;
+      blob[1136 + slot] = rtSens & 0xff;
     }
 
     // Rapid Tap (SOCD) enable byte decoded from startup.pcapng @ offset 1680 (0x0690)
@@ -869,13 +872,26 @@ export class SteelSeriesHidDriver {
     const c1000 = await fetchChunk(1000);
     const c1500 = await fetchChunk(1500);
 
+    // Map each physical slot 0..67 to its exact USB HID code from the verified template header
+    const tmpl = decodeBase64Bytes(APEX_PRO_MINI_TEMPLATE_B64);
+    const keyDefByHid = new Map();
     const omniKeys = getOmniKeys(modelId);
+    for (const keyDef of omniKeys) {
+      keyDefByHid.set(keyDef.hid, keyDef);
+      if (keyDef.hid === 0x65) keyDefByHid.set(0xe7, keyDef);
+      if (keyDef.hid === 0x31) keyDefByHid.set(0x32, keyDef);
+    }
+
     const keyUpdates = {};
-    for (let i = 0; i < Math.min(omniKeys.length, ACTUATION_OFFSETS.length); i++) {
-      const actRaw = c500[1 + (786 + i - 500)];
-      const rtEnable = c1000[1 + (RAPID_TRIGGER_OFFSETS[i] - 1000)];
-      const rtSensRaw = c1000[1 + (ACTUATION_OFFSETS[i] - 1000)];
-      keyUpdates[omniKeys[i].code] = {
+    for (let slot = 0; slot < 68; slot++) {
+      const slotHid = tmpl[83 + slot * 5];
+      if (UNPOPULATED_ISO_HIDS.has(slotHid)) continue;
+      const keyDef = keyDefByHid.get(slotHid);
+      if (!keyDef) continue;
+      const actRaw = c500[1 + (786 + slot - 500)];
+      const rtEnable = c1000[1 + (1066 + slot - 1000)];
+      const rtSensRaw = c1000[1 + (1136 + slot - 1000)];
+      keyUpdates[keyDef.code] = {
         actuation: actRaw > 0 ? actuationRawToMm(actRaw) : 1.8,
         rapidTrigger: rtEnable > 0,
         rtSensitivity: rtSensRaw >= 1 && rtSensRaw <= 40 ? Math.min(2.0, Math.max(0.1, rtSensRaw / 10)) : 0.2,

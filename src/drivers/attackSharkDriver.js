@@ -229,21 +229,8 @@ export function buildRoyuanFlashPackets(omniKeys, profile, hidToSlotMap = null) 
       rtReleaseSlots[slot] = sens;
       modeSlots[slot] = cfg.rapidTrigger ? 0x80 : 0x00;
     }
-  } else {
-    // Fallback when keymatrix wasn't read: apply each key's config across all 126 slots using KeyW/selected baseline
-    for (let i = 0; i < Math.min(omniKeys.length, 126); i++) {
-      const keyDef = omniKeys[i];
-      const cfg = profile.keys[keyDef.code] || profile.defaults;
-      if (!cfg) continue;
-      const act = mmToRoyuanUnits(cfg.actuation);
-      actSlots[i] = act;
-      relSlots[i] = Math.max(10, act - 10);
-      const sens = Math.max(1, mmToRoyuanUnits(cfg.rtSensitivity ?? 0.2));
-      rtPressSlots[i] = sens;
-      rtReleaseSlots[i] = sens;
-      modeSlots[i] = cfg.rapidTrigger ? 0x80 : 0x00;
-    }
-  }
+  // Fallback when keymatrix wasn't read (e.g. Bridge transport):
+  // actSlots/relSlots/rtPressSlots/rtReleaseSlots/modeSlots are already uniformly filled with the active key baseline across all 126 slots.
 
   return [
     ...buildMagneticU16ColumnPackets(ROYUAN_MAG_SUBOP.ACTUATION_TRAVEL, actSlots, 'Attack Shark Actuation'),
