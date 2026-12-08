@@ -1384,8 +1384,11 @@ namespace OpenKeyboard
             RefreshStatus();
             var screen = Screen.FromPoint(Cursor.Position);
             var wa = screen.WorkingArea;
+            var bounds = screen.Bounds;
+            // Always reserve taskbar height (56px) even when WorkingArea.Bottom equals Bounds.Bottom
+            int bottomLimit = Math.Min(wa.Bottom, bounds.Bottom - 56);
             int x = wa.Right - Width - 12;
-            int y = wa.Bottom - Height - 12;
+            int y = bottomLimit - Height - 12;
             if (x < wa.Left + 8) x = wa.Left + 8;
             if (y < wa.Top + 8) y = wa.Top + 8;
             Location = new Point(x, y);
