@@ -301,6 +301,12 @@ export class KeyboardView {
     }
   }
 
+  clearAllPressedKeys() {
+    for (const el of this.keyElements.values()) {
+      el.classList.remove('pressed');
+    }
+  }
+
   initMarquee() {
     let dragging = false;
     let startX = 0;

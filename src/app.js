@@ -1407,6 +1407,19 @@ window.addEventListener('keyup', (ev) => {
   visualizer.triggerKeyPress(false);
 });
 
+// Clear stuck pressed keys when OS shortcuts (Win key, Win+Shift+S, Alt+Tab) steal window focus before keyup fires
+window.addEventListener('blur', () => {
+  keyboardView.clearAllPressedKeys();
+  visualizer.triggerKeyPress(false);
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    keyboardView.clearAllPressedKeys();
+    visualizer.triggerKeyPress(false);
+  }
+});
+
 /* ==================== Landing Screen & 3D Rotating Carousel ==================== */
 const SHOWCASE_KEYBOARDS = [
   {
