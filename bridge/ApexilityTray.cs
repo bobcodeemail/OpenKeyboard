@@ -941,7 +941,8 @@ namespace OpenKeyboard
 
         private const string StartupRegKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         private const string AppName = "OpenKeyboard";
-        public const string CurrentVersion = "0.9.4";
+        public const string CurrentVersion = "0.9.5";
+        public const string WebAppUrl = "https://openkeyboard.app/";
         private const string VersionManifestUrl = "https://raw.githubusercontent.com/bobcodeemail/OpenKeyboard/main/version.json";
         private const string LatestReleaseApi = "https://api.github.com/repos/bobcodeemail/OpenKeyboard/releases/latest";
         public const string DefaultDownloadUrl = "https://github.com/bobcodeemail/OpenKeyboard/releases/latest/download/OpenKeyboard.exe";
@@ -1193,7 +1194,7 @@ namespace OpenKeyboard
 
         public void OpenBrowser()
         {
-            try { Process.Start(new ProcessStartInfo(_url) { UseShellExecute = true }); } catch { }
+            try { Process.Start(new ProcessStartInfo(WebAppUrl) { UseShellExecute = true }); } catch { }
         }
 
         private static bool IsNewerVersion(string latestTag, string current)
@@ -1449,8 +1450,8 @@ namespace OpenKeyboard
             {
                 if (!createdNew)
                 {
-                    // Already running in the tray — just open the web UI!
-                    try { Process.Start(new ProcessStartInfo("http://localhost:8080/") { UseShellExecute = true }); } catch { }
+                    // Already running in the tray — just open the live website!
+                    try { Process.Start(new ProcessStartInfo(TrayPopupForm.WebAppUrl) { UseShellExecute = true }); } catch { }
                     return;
                 }
 
