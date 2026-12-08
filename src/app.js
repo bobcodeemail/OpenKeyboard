@@ -235,7 +235,7 @@ function renderDeck() {
 
   const scopeLabel =
     sel.length === 0
-      ? 'All OmniPoint Keys (no keys selected)'
+      ? 'All Keys (no keys selected)'
       : sel.length === 1
       ? `Key: ${findKeyDef(store.state.modelId, sel[0])?.label || sel[0]}`
       : `${sel.length} Selected Keys`;
@@ -1082,7 +1082,7 @@ function renderAll() {
 
   const count = store.state.selectedKeys.length;
   selectionSummary.textContent =
-    count === 0 ? 'All OmniPoint (global)' : `${count} key${count === 1 ? '' : 's'} selected`;
+    count === 0 ? 'All Keys (global)' : `${count} key${count === 1 ? '' : 's'} selected`;
 
   document.querySelectorAll('.nav-item').forEach((item) => {
     item.classList.toggle('active', item.dataset.tab === store.state.activeTab);

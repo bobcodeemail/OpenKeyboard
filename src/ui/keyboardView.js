@@ -208,7 +208,7 @@ export class KeyboardView {
         keyEl.dataset.omni = item.omni ? '1' : '0';
         keyEl.style.width = `calc(var(--unit) * ${item.w} + var(--gap) * ${Math.max(0, item.w - 1)})`;
         keyEl.title = item.omni
-          ? `${item.label} (OmniPoint Magnetic Switch)`
+          ? `${item.label} (Magnetic Hall-Effect Switch)`
           : `${item.label} (Standard Mechanical Switch — fixed actuation)`;
 
         keyEl.innerHTML = `

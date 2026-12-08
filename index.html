@@ -635,7 +635,7 @@
               <div class="quick-select-group">
                 <button class="chip-btn" data-select="wasd">WASD</button>
                 <button class="chip-btn" data-select="gaming">FPS Cluster</button>
-                <button class="chip-btn" data-select="all_omni">All OmniPoint</button>
+                <button class="chip-btn" data-select="all_omni">All Keys</button>
                 <button class="chip-btn" data-select="modifiers">Modifiers</button>
                 <button class="chip-btn" data-select="none">Clear</button>
               </div>
@@ -665,7 +665,7 @@
           </div>
 
           <div class="stage-hint">
-            <span>Tip: Click a key, <kbd>Shift</kbd>+Click to multi-select, or <strong>drag across keys</strong> to marquee-select. Only OmniPoint magnetic keys support variable actuation &amp; Rapid Trigger.</span>
+            <span>Tip: Click a key, <kbd>Shift</kbd>+Click to multi-select, or <strong>drag across keys</strong> to marquee-select. Only magnetic Hall-effect keys support variable actuation &amp; Rapid Trigger.</span>
           </div>
         </section>
 
@@ -680,7 +680,7 @@
           <aside class="deck-visualizer">
             <div class="vis-header">
               <div>
-                <h3 class="vis-title">OmniPoint Switch Telemetry</h3>
+                <h3 class="vis-title">Switch Telemetry</h3>
                 <p class="vis-subtitle" id="visTargetLabel">Showing selected key / global preview</p>
               </div>
               <span id="visStatePill" class="state-pill idle">RELEASED</span>
@@ -689,7 +689,7 @@
             <div class="vis-body">
               <!-- Cross-section switch diagram + interactive press slider -->
               <div class="switch-sim-col">
-                <canvas id="switchCanvas" width="150" height="210" aria-label="OmniPoint switch cross-section"></canvas>
+                <canvas id="switchCanvas" width="150" height="210" aria-label="Magnetic switch cross-section"></canvas>
                 <div class="sim-controls">
                   <label class="micro-label" for="simTravelSlider">TEST PRESS DEPTH</label>
                   <input type="range" id="simTravelSlider" min="0" max="4.0" step="0.05" value="0" class="range-slider" />
