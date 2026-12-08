@@ -37,6 +37,7 @@ const GITHUB_RELEASES_API = 'https://api.github.com/repos/bobcodeemail/OpenKeybo
 const landingScreen = document.getElementById('landingScreen');
 const downloadScreen = document.getElementById('downloadScreen');
 const devicesScreen = document.getElementById('devicesScreen');
+const donateScreen = document.getElementById('donateScreen');
 const appShell = document.getElementById('app');
 const controlDeck = document.querySelector('.control-deck');
 const deckVisualizer = document.querySelector('.deck-visualizer');
@@ -47,15 +48,25 @@ const btnNavDevices = document.getElementById('btnNavDevices');
 const btnFooterDevices = document.getElementById('btnFooterDevices');
 const btnHeroGetBridge = document.getElementById('btnHeroGetBridge');
 const btnNavDownload = document.getElementById('btnNavDownload');
+const btnNavDonate = document.getElementById('btnNavDonate');
 const btnDlLogoHome = document.getElementById('btnDlLogoHome');
 const btnDlBackHome = document.getElementById('btnDlBackHome');
 const btnDlDevices = document.getElementById('btnDlDevices');
+const btnDlDonate = document.getElementById('btnDlDonate');
 const btnDlOpenApp = document.getElementById('btnDlOpenApp');
 const btnDlHeroOpenApp = document.getElementById('btnDlHeroOpenApp');
 const btnDevLogoHome = document.getElementById('btnDevLogoHome');
 const btnDevBackHome = document.getElementById('btnDevBackHome');
 const btnDevDownload = document.getElementById('btnDevDownload');
+const btnDevDonate = document.getElementById('btnDevDonate');
 const btnDevTryDemo = document.getElementById('btnDevTryDemo');
+const btnDonLogoHome = document.getElementById('btnDonLogoHome');
+const btnDonBackHome = document.getElementById('btnDonBackHome');
+const btnDonDevices = document.getElementById('btnDonDevices');
+const btnDonDownload = document.getElementById('btnDonDownload');
+const btnDonOpenApp = document.getElementById('btnDonOpenApp');
+const btnDonHeroApp = document.getElementById('btnDonHeroApp');
+const btnDonViewDevices = document.getElementById('btnDonViewDevices');
 const deviceSearchInput = document.getElementById('deviceSearchInput');
 const deviceFilterPills = document.getElementById('deviceFilterPills');
 const devicesCatalogGrid = document.getElementById('devicesCatalogGrid');
@@ -1620,6 +1631,7 @@ function enterConfigurator(pushHistory = true) {
   if (landingScreen) landingScreen.classList.add('hidden');
   if (downloadScreen) downloadScreen.classList.add('hidden');
   if (devicesScreen) devicesScreen.classList.add('hidden');
+  if (donateScreen) donateScreen.classList.add('hidden');
   if (appShell) appShell.classList.remove('hidden');
   setViewHash('#/app', pushHistory);
   renderAll();
@@ -1629,6 +1641,7 @@ function showLanding(pushHistory = true) {
   if (appShell) appShell.classList.add('hidden');
   if (downloadScreen) downloadScreen.classList.add('hidden');
   if (devicesScreen) devicesScreen.classList.add('hidden');
+  if (donateScreen) donateScreen.classList.add('hidden');
   if (landingScreen) landingScreen.classList.remove('hidden');
   setViewHash('#/', pushHistory);
   scanLandingUsbDevices();
@@ -1638,6 +1651,7 @@ function showDownload(pushHistory = true) {
   if (appShell) appShell.classList.add('hidden');
   if (landingScreen) landingScreen.classList.add('hidden');
   if (devicesScreen) devicesScreen.classList.add('hidden');
+  if (donateScreen) donateScreen.classList.add('hidden');
   if (downloadScreen) {
     downloadScreen.classList.remove('hidden');
     downloadScreen.scrollTop = 0;
@@ -1709,6 +1723,7 @@ function showDevices(pushHistory = true) {
   if (appShell) appShell.classList.add('hidden');
   if (landingScreen) landingScreen.classList.add('hidden');
   if (downloadScreen) downloadScreen.classList.add('hidden');
+  if (donateScreen) donateScreen.classList.add('hidden');
   if (devicesScreen) {
     devicesScreen.classList.remove('hidden');
     devicesScreen.scrollTop = 0;
@@ -1717,11 +1732,24 @@ function showDevices(pushHistory = true) {
   renderSupportedDevicesList();
 }
 
+function showDonate(pushHistory = true) {
+  if (appShell) appShell.classList.add('hidden');
+  if (landingScreen) landingScreen.classList.add('hidden');
+  if (downloadScreen) downloadScreen.classList.add('hidden');
+  if (devicesScreen) devicesScreen.classList.add('hidden');
+  if (donateScreen) {
+    donateScreen.classList.remove('hidden');
+    donateScreen.scrollTop = 0;
+  }
+  setViewHash('#/donate', pushHistory);
+}
+
 function syncViewFromLocation() {
   const h = (window.location.hash || '').toLowerCase();
   if (h === '#/app') enterConfigurator(false);
   else if (h === '#/devices') showDevices(false);
   else if (h === '#/download') showDownload(false);
+  else if (h === '#/donate') showDonate(false);
   else showLanding(false);
 }
 
@@ -1829,14 +1857,24 @@ if (btnFooterDevices) btnFooterDevices.addEventListener('click', showDevices);
 if (btnDlDevices) btnDlDevices.addEventListener('click', showDevices);
 if (btnHeroGetBridge) btnHeroGetBridge.addEventListener('click', showDownload);
 if (btnNavDownload) btnNavDownload.addEventListener('click', showDownload);
+if (btnNavDonate) btnNavDonate.addEventListener('click', showDonate);
 if (btnDlLogoHome) btnDlLogoHome.addEventListener('click', showLanding);
 if (btnDlBackHome) btnDlBackHome.addEventListener('click', showLanding);
+if (btnDlDonate) btnDlDonate.addEventListener('click', showDonate);
 if (btnDlOpenApp) btnDlOpenApp.addEventListener('click', enterDemoWithActiveCarousel);
 if (btnDlHeroOpenApp) btnDlHeroOpenApp.addEventListener('click', enterDemoWithActiveCarousel);
 if (btnDevLogoHome) btnDevLogoHome.addEventListener('click', showLanding);
 if (btnDevBackHome) btnDevBackHome.addEventListener('click', showLanding);
 if (btnDevDownload) btnDevDownload.addEventListener('click', showDownload);
+if (btnDevDonate) btnDevDonate.addEventListener('click', showDonate);
 if (btnDevTryDemo) btnDevTryDemo.addEventListener('click', enterDemoWithActiveCarousel);
+if (btnDonLogoHome) btnDonLogoHome.addEventListener('click', showLanding);
+if (btnDonBackHome) btnDonBackHome.addEventListener('click', showLanding);
+if (btnDonDevices) btnDonDevices.addEventListener('click', showDevices);
+if (btnDonDownload) btnDonDownload.addEventListener('click', showDownload);
+if (btnDonOpenApp) btnDonOpenApp.addEventListener('click', enterDemoWithActiveCarousel);
+if (btnDonHeroApp) btnDonHeroApp.addEventListener('click', enterDemoWithActiveCarousel);
+if (btnDonViewDevices) btnDonViewDevices.addEventListener('click', showDevices);
 if (deviceSearchInput) deviceSearchInput.addEventListener('input', renderSupportedDevicesList);
 if (deviceFilterPills) {
   deviceFilterPills.querySelectorAll('[data-dev-filter]').forEach((btn) => {

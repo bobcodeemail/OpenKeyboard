@@ -70,6 +70,7 @@
       <nav class="landing-nav-links" aria-label="Primary">
         <button id="btnNavDevices" class="nav-link nav-link-btn">Supported Devices</button>
         <button id="btnNavDownload" class="nav-link nav-link-btn">Download <span class="nav-new-pill">Bridge</span></button>
+        <button id="btnNavDonate" class="nav-link nav-link-btn">Donate</button>
         <a href="https://github.com/bobcodeemail/OpenKeyboard" target="_blank" rel="noopener" class="nav-link">GitHub</a>
       </nav>
 
@@ -175,6 +176,7 @@
         <button id="btnDlBackHome" class="nav-link nav-link-btn">← Home</button>
         <button id="btnDlDevices" class="nav-link nav-link-btn">Supported Devices</button>
         <span class="nav-link" style="color:var(--text-primary); font-weight:600;">Download Bridge</span>
+        <button id="btnDlDonate" class="nav-link nav-link-btn">Donate</button>
         <a href="https://github.com/bobcodeemail/OpenKeyboard" target="_blank" rel="noopener" class="nav-link">GitHub</a>
       </nav>
 
@@ -314,6 +316,7 @@
       <nav class="landing-nav-links">
         <button id="btnDevBackHome" class="nav-link nav-link-btn">← Home</button>
         <button id="btnDevDownload" class="nav-link nav-link-btn">Download <span class="nav-new-pill">Bridge</span></button>
+        <button id="btnDevDonate" class="nav-link nav-link-btn">Donate</button>
         <a href="https://github.com/bobcodeemail/OpenKeyboard" target="_blank" rel="noopener" class="nav-link">GitHub</a>
       </nav>
 
@@ -348,6 +351,135 @@
         </div>
         <a href="https://github.com/bobcodeemail/OpenKeyboard/issues/new?template=device-request.yml" target="_blank" rel="noopener" class="btn btn-secondary" style="text-decoration:none;">Request a Keyboard →</a>
       </div>
+    </main>
+  </div>
+
+  <!-- ==================== On-Site Donate / Support Screen ==================== -->
+  <div id="donateScreen" class="download-screen hidden">
+    <div class="dot-wing dot-wing-left" aria-hidden="true"></div>
+    <div class="dot-wing dot-wing-right" aria-hidden="true"></div>
+
+    <header class="landing-nav">
+      <button id="btnDonLogoHome" class="brand brand-home-btn">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="42" height="24" viewBox="0 0 84 44" fill="none">
+            <rect x="1.5" y="1.5" width="81" height="41" rx="7" fill="#0F1219" stroke="#FF7426" stroke-width="2" />
+            <g fill="#262C3B">
+              <rect x="6" y="6" width="4.2" height="4.5" rx="1" /><rect x="11.4" y="6" width="4.2" height="4.5" rx="1" /><rect x="16.8" y="6" width="4.2" height="4.5" rx="1" /><rect x="22.2" y="6" width="4.2" height="4.5" rx="1" /><rect x="27.6" y="6" width="4.2" height="4.5" rx="1" /><rect x="33" y="6" width="4.2" height="4.5" rx="1" /><rect x="38.4" y="6" width="4.2" height="4.5" rx="1" /><rect x="43.8" y="6" width="4.2" height="4.5" rx="1" /><rect x="49.2" y="6" width="4.2" height="4.5" rx="1" /><rect x="54.6" y="6" width="4.2" height="4.5" rx="1" /><rect x="60" y="6" width="4.2" height="4.5" rx="1" /><rect x="65.4" y="6" width="4.2" height="4.5" rx="1" /><rect x="70.8" y="6" width="7.2" height="4.5" rx="1" />
+              <rect x="6" y="12.2" width="6.2" height="4.5" rx="1" /><rect x="13.4" y="12.2" width="4.2" height="4.5" rx="1" /><rect x="24.2" y="12.2" width="4.2" height="4.5" rx="1" /><rect x="29.6" y="12.2" width="4.2" height="4.5" rx="1" /><rect x="35" y="12.2" width="4.2" height="4.5" rx="1" /><rect x="40.4" y="12.2" width="4.2" height="4.5" rx="1" /><rect x="45.8" y="12.2" width="4.2" height="4.5" rx="1" /><rect x="51.2" y="12.2" width="4.2" height="4.5" rx="1" /><rect x="56.6" y="12.2" width="4.2" height="4.5" rx="1" /><rect x="62" y="12.2" width="4.2" height="4.5" rx="1" /><rect x="67.4" y="12.2" width="4.2" height="4.5" rx="1" /><rect x="72.8" y="12.2" width="5.2" height="4.5" rx="1" />
+              <rect x="6" y="18.4" width="7.4" height="4.5" rx="1" /><rect x="30.8" y="18.4" width="4.2" height="4.5" rx="1" /><rect x="36.2" y="18.4" width="4.2" height="4.5" rx="1" /><rect x="41.6" y="18.4" width="4.2" height="4.5" rx="1" /><rect x="47" y="18.4" width="4.2" height="4.5" rx="1" /><rect x="52.4" y="18.4" width="4.2" height="4.5" rx="1" /><rect x="57.8" y="18.4" width="4.2" height="4.5" rx="1" /><rect x="63.2" y="18.4" width="4.2" height="4.5" rx="1" /><rect x="68.6" y="18.4" width="9.4" height="4.5" rx="1" />
+              <rect x="6" y="24.6" width="9.6" height="4.5" rx="1" /><rect x="16.8" y="24.6" width="4.2" height="4.5" rx="1" /><rect x="22.2" y="24.6" width="4.2" height="4.5" rx="1" /><rect x="27.6" y="24.6" width="4.2" height="4.5" rx="1" /><rect x="33" y="24.6" width="4.2" height="4.5" rx="1" /><rect x="38.4" y="24.6" width="4.2" height="4.5" rx="1" /><rect x="43.8" y="24.6" width="4.2" height="4.5" rx="1" /><rect x="49.2" y="24.6" width="4.2" height="4.5" rx="1" /><rect x="54.6" y="24.6" width="4.2" height="4.5" rx="1" /><rect x="60" y="24.6" width="4.2" height="4.5" rx="1" /><rect x="65.4" y="24.6" width="12.6" height="4.5" rx="1" />
+              <rect x="6" y="30.8" width="5.4" height="4.5" rx="1" /><rect x="12.6" y="30.8" width="5.4" height="4.5" rx="1" /><rect x="19.2" y="30.8" width="5.4" height="4.5" rx="1" /><rect x="25.8" y="30.8" width="27.6" height="4.5" rx="1" /><rect x="54.6" y="30.8" width="5.2" height="4.5" rx="1" /><rect x="61" y="30.8" width="5.2" height="4.5" rx="1" /><rect x="67.4" y="30.8" width="4.6" height="4.5" rx="1" /><rect x="73.2" y="30.8" width="4.8" height="4.5" rx="1" />
+            </g>
+            <g fill="#FF6B1A">
+              <rect x="18.8" y="12.2" width="4.2" height="4.5" rx="1" /><rect x="14.6" y="18.4" width="4.2" height="4.5" rx="1" /><rect x="20" y="18.4" width="4.2" height="4.5" rx="1" /><rect x="25.4" y="18.4" width="4.2" height="4.5" rx="1" />
+            </g>
+          </svg>
+        </div>
+        <span class="brand-name" style="font-size:15px;">OpenKeyboard</span>
+      </button>
+
+      <nav class="landing-nav-links">
+        <button id="btnDonBackHome" class="nav-link nav-link-btn">← Home</button>
+        <button id="btnDonDevices" class="nav-link nav-link-btn">Supported Devices</button>
+        <button id="btnDonDownload" class="nav-link nav-link-btn">Download <span class="nav-new-pill">Bridge</span></button>
+        <span class="nav-link" style="color:var(--text-primary); font-weight:600;">Donate</span>
+        <a href="https://github.com/bobcodeemail/OpenKeyboard" target="_blank" rel="noopener" class="nav-link">GitHub</a>
+      </nav>
+
+      <div class="landing-nav-actions">
+        <button id="btnDonOpenApp" class="btn btn-primary">Open the app →</button>
+      </div>
+    </header>
+
+    <main class="download-body donate-body">
+      <section class="download-hero donate-hero">
+        <div class="donate-eyebrow">Independent · Open Source · Free Forever</div>
+        <h1 class="download-title">Help put more keyboards on the test bench.</h1>
+        <p class="download-sub">
+          OpenKeyboard has no paywalls, no accounts, and no subscriptions. If it helped you uninstall vendor bloatware, you can chip in on Ko-fi to fund real hardware testing.
+        </p>
+        <div class="hero-cta-row">
+          <a href="https://ko-fi.com/sleep10412" target="_blank" rel="noopener" class="btn btn-primary btn-lg" style="text-decoration:none;">
+            Support on Ko-fi →
+          </a>
+          <button id="btnDonHeroApp" class="btn btn-secondary btn-lg">Back to Configurator</button>
+        </div>
+      </section>
+
+      <article class="donate-card">
+        <div class="donate-card-dots" aria-hidden="true"></div>
+
+        <div class="donate-card-header">
+          <div class="donate-icon-badge" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="6" width="20" height="12" rx="3" />
+              <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" />
+            </svg>
+          </div>
+          <div>
+            <h2 class="donate-card-title">Why hardware funding matters</h2>
+            <p class="donate-card-sub">Built &amp; maintained independently · openkeyboard.app</p>
+          </div>
+        </div>
+
+        <div class="donate-story">
+          <p>
+            Writing a reliable browser HID driver takes real USB packet captures, firmware probing, and safe CRC checksum verification. Even when two Hall-effect keyboards look similar on paper, small differences in report IDs, slot tables, or commit timing can break actuation writes if we guess blindly.
+          </p>
+          <p>
+            That is why OpenKeyboard only marks a keyboard <strong>Verified</strong> once it has been physically plugged in and tested. Every donation helps me buy more keyboards to reverse-engineer, test on real hardware, and verify safely before shipping updates to everyone.
+          </p>
+        </div>
+
+        <div class="donate-callout">
+          <strong>100% of Ko-fi support goes toward test hardware &amp; project upkeep</strong> — buying keyboards to capture and verify real USB HID protocols (SteelSeries, Attack Shark, Razer, Wooting, Keychron &amp; more), plus keeping OpenKeyboard hosted and free.
+        </div>
+
+        <div class="donate-pillars">
+          <div class="donate-pillar">
+            <div class="donate-pillar-title">Real Test Boards</div>
+            <div class="donate-pillar-desc">Buying requested Hall-effect and VIA/QMK keyboards to move them from <strong>Testing</strong> to <strong>Verified</strong>.</div>
+          </div>
+          <div class="donate-pillar">
+            <div class="donate-pillar-title">Safe Flash Testing</div>
+            <div class="donate-pillar-desc">Validating read-modify-write packets, CRC32 checks, and recovery paths on actual hardware first.</div>
+          </div>
+          <div class="donate-pillar">
+            <div class="donate-pillar-title">Free Infrastructure</div>
+            <div class="donate-pillar-desc">Keeping the web app, staging server, and Windows Bridge free with zero ads or tracking.</div>
+          </div>
+        </div>
+
+        <a href="https://ko-fi.com/sleep10412" target="_blank" rel="noopener" class="btn btn-primary btn-lg donate-card-cta">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 8h1a4 4 0 0 1 0 8h-1" />
+            <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z" />
+            <line x1="6" y1="1" x2="6" y2="4" />
+            <line x1="10" y1="1" x2="10" y2="4" />
+            <line x1="14" y1="1" x2="14" y2="4" />
+          </svg>
+          <span>Donate on Ko-fi · ko-fi.com/sleep10412</span>
+        </a>
+
+        <div class="donate-card-footer">
+          <span>Thank you for supporting independent open hardware tools.</span>
+          <span>Completely optional — OpenKeyboard is free forever.</span>
+        </div>
+      </article>
+
+      <section class="donate-help-strip">
+        <div>
+          <div class="donate-help-title">Want to help without spending a cent?</div>
+          <p class="donate-help-desc">
+            If you already own a keyboard listed as <strong>Testing</strong>, plug it in and click <strong>Verify / Report</strong> in the top bar — hardware test reports and USB captures help just as much as donations.
+          </p>
+        </div>
+        <div class="donate-help-actions">
+          <button id="btnDonViewDevices" class="btn btn-secondary">Supported Devices</button>
+          <a href="https://github.com/bobcodeemail/OpenKeyboard" target="_blank" rel="noopener" class="btn btn-secondary" style="text-decoration:none;">GitHub Repo ↗</a>
+        </div>
+      </section>
     </main>
   </div>
 
