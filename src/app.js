@@ -14,9 +14,69 @@ import {
   buildVerificationIssueUrl,
 } from './drivers/registry.js';
 import { QMK_KEYCODES } from './drivers/viaDriver.js';
+import {
+  CODE_TO_CORSAIR_LED,
+  EXTRA_MEDIA_LEDS,
+  LIGHTEDGE_LEDS,
+  DEFAULT_CORSAIR_GKEYS,
+} from './drivers/corsairDriver.js';
 
 const store = new AppStore();
 const hid = new SteelSeriesHidDriver();
+
+const CORSAIR_GKEY_STORAGE = 'openkeyboard.corsairGKeys';
+let selectedCorsairGSlot = 'CorsairG1';
+let corsairGKeyBindings = (() => {
+  try {
+    const raw = localStorage.getItem(CORSAIR_GKEY_STORAGE);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return { ...DEFAULT_CORSAIR_GKEYS, ...parsed };
+    }
+  } catch {
+    // ignore
+  }
+  return { ...DEFAULT_CORSAIR_GKEYS };
+})();
+
+function saveCorsairGKeysLocal() {
+  try {
+    localStorage.setItem(CORSAIR_GKEY_STORAGE, JSON.stringify(corsairGKeyBindings));
+  } catch {
+    // ignore
+  }
+}
+
+async function syncCorsairGKeysToBridge() {
+  if (!hid.bridgeAvailable) return;
+  const arr = [
+    corsairGKeyBindings.CorsairG1 || 0x0068,
+    corsairGKeyBindings.CorsairG2 || 0x0069,
+    corsairGKeyBindings.CorsairG3 || 0x006a,
+    corsairGKeyBindings.CorsairG4 || 0x006b,
+    corsairGKeyBindings.CorsairG5 || 0x006c,
+    corsairGKeyBindings.CorsairG6 || 0x006d,
+  ];
+  try {
+    await fetch(`${hid.bridgeUrl}/api/corsair/gkeys`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        path: hid.transport === 'bridge' && hid.activeDriver === 'corsair' ? hid.bridgeDevice?.path || '' : '',
+        bindings: arr,
+      }),
+    });
+  } catch {
+    // ignore if bridge offline
+  }
+}
+
+async function initConnectedCorsair() {
+  store.setTab('rgb');
+  await hid.probeCorsairKeyboard().catch(() => {});
+  await hid.sendRgbOnly(store.state.modelId, store.activeProfile, keyboardView.getLiveRgbMap(), true).catch(() => {});
+  await syncCorsairGKeysToBridge();
+}
 
 // DOM references
 const activeKeyboardName = document.getElementById('activeKeyboardName');
@@ -546,34 +606,87 @@ async function startRgbStream() {
     const r = parseInt(clean.slice(0, 2), 16) || 0;
     const g = parseInt(clean.slice(2, 4), 16) || 0;
     const b = parseInt(clean.slice(4, 6), 16) || 0;
-    const keys = [];
-    const seen = new Set();
-    for (const keyDef of getOmniKeys(store.state.modelId)) {
-      const hidCode = keyDef.hid === 0x65 ? 0xe7 : keyDef.hid;
-      if (seen.has(hidCode)) continue;
-      seen.add(hidCode);
-      const pos = keyboardView.keyPositions.get(keyDef.code) || { col: 0 };
-      keys.push({ hid: hidCode, col: pos.col });
-    }
-    keys.sort((a, b2) => a.hid - b2.hid);
+    const cleanSec = (rgb.secondaryColor || '#00d2ff').replace('#', '');
+    const sr = parseInt(cleanSec.slice(0, 2), 16) || 0;
+    const sg = parseInt(cleanSec.slice(2, 4), 16) || 210;
+    const sb = parseInt(cleanSec.slice(4, 6), 16) || 255;
 
-    const res = await fetch(`${hid.bridgeUrl}/api/rgb/stream`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        path: hid.bridgeDevice.path,
-        mode: rgb.mode,
-        brightness: rgb.brightness ?? 100,
-        speed: rgb.speed ?? 50,
-        r,
-        g,
-        b,
-        keys,
-      }),
-    });
-    if (res.ok) {
-      hid.log('info', `Started native bridge RGB animation (${rgb.mode} @ 25 FPS — runs even when tabbed out or browser closed!).`);
-      return;
+    if (hid.activeDriver === 'corsair') {
+      if (!hid.corsairInitialized) {
+        await hid.sendRgbOnly(store.state.modelId, store.activeProfile, keyboardView.getLiveRgbMap(), true).catch(() => {});
+      }
+      const keys = [];
+      const seenLeds = new Set();
+      for (const [code, ledIdx] of Object.entries(CODE_TO_CORSAIR_LED)) {
+        if (seenLeds.has(ledIdx)) continue;
+        seenLeds.add(ledIdx);
+        const pos = keyboardView.keyPositions.get(code) || { col: 0 };
+        keys.push({ led: ledIdx, col: pos.col });
+      }
+      // Include ISO mirrors, media buttons, and 19-LED LightEdge bar in spatial column order
+      for (const isoLed of [16, 114]) {
+        if (!seenLeds.has(isoLed)) { seenLeds.add(isoLed); keys.push({ led: isoLed, col: isoLed === 114 ? 2 : 13 }); }
+      }
+      for (const mLed of EXTRA_MEDIA_LEDS) {
+        if (!seenLeds.has(mLed)) { seenLeds.add(mLed); keys.push({ led: mLed, col: 18 }); }
+      }
+      LIGHTEDGE_LEDS.forEach((eLed, idx) => {
+        if (!seenLeds.has(eLed)) { seenLeds.add(eLed); keys.push({ led: eLed, col: idx * 1.2 }); }
+      });
+
+      try {
+        const cRes = await fetch(`${hid.bridgeUrl}/api/rgb/stream`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            path: hid.bridgeDevice.path,
+            driver: 'corsair',
+            pid: hid.bridgeDevice.productId || 0x1b2d,
+            mode: rgb.mode,
+            brightness: rgb.brightness ?? 100,
+            speed: rgb.speed ?? 50,
+            r, g, b, sr, sg, sb,
+            keys,
+          }),
+        });
+        if (cRes.ok) {
+          hid.log('info', `Started native Corsair 24-bit RGB animation (${rgb.mode} @ 22 FPS — runs in background tray!).`);
+          return;
+        }
+      } catch {
+        // Fall through to JS frame streamer if running an older Bridge build
+      }
+    } else {
+      const keys = [];
+      const seen = new Set();
+      for (const keyDef of getOmniKeys(store.state.modelId)) {
+        const hidCode = keyDef.hid === 0x65 ? 0xe7 : keyDef.hid;
+        if (seen.has(hidCode)) continue;
+        seen.add(hidCode);
+        const pos = keyboardView.keyPositions.get(keyDef.code) || { col: 0 };
+        keys.push({ hid: hidCode, col: pos.col });
+      }
+      keys.sort((a, b2) => a.hid - b2.hid);
+
+      const res = await fetch(`${hid.bridgeUrl}/api/rgb/stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          path: hid.bridgeDevice.path,
+          driver: 'steelseries',
+          mode: rgb.mode,
+          brightness: rgb.brightness ?? 100,
+          speed: rgb.speed ?? 50,
+          r,
+          g,
+          b,
+          keys,
+        }),
+      });
+      if (res.ok) {
+        hid.log('info', `Started native bridge RGB animation (${rgb.mode} @ 25 FPS — runs even when tabbed out or browser closed!).`);
+        return;
+      }
     }
   }
 
@@ -673,9 +786,28 @@ function renderRgbTab(cfg, scopeLabel) {
     </div>
   `;
 
+  async function applyRgbToHardwareLive(silent = false) {
+    if (!hid.isConnected) return;
+    try {
+      const mode = store.activeProfile.rgb?.mode || 'static';
+      const liveMap = keyboardView.getLiveRgbMap();
+      const res = await hid.sendRgbOnly(store.state.modelId, store.activeProfile, liveMap, silent);
+      if (!res.simulated && ['wave', 'breathe', 'orange_pulse'].includes(mode)) {
+        await startRgbStream();
+        if (!silent) showToast(`Streaming live "${mode}" animation to keyboard!`, 'success');
+      } else {
+        await stopRgbStream();
+        if (!silent) showToast('Sent live Per-Key RGB frame to keyboard!', 'success');
+      }
+    } catch (err) {
+      if (!silent) showToast(`RGB send failed: ${err.message}`, 'warn');
+    }
+  }
+
   deckPrimary.querySelectorAll('[data-rgb-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
       store.updateRgb({ mode: btn.dataset.rgbMode });
+      applyRgbToHardwareLive(true);
     });
   });
 
@@ -754,7 +886,7 @@ function categorizeKeycode(k) {
   const c = k.code;
   if (c >= 0x0004 && c <= 0x001d) return 'letters';
   if (c >= 0x001e && c <= 0x0027) return 'numbers';
-  if (c >= 0x003a && c <= 0x0045) return 'function';
+  if ((c >= 0x003a && c <= 0x0045) || (c >= 0x0068 && c <= 0x0073)) return 'function';
   if (c >= 0x00e0 && c <= 0x00e7) return 'modifiers';
   if (c >= 0x0049 && c <= 0x0052) return 'navigation';
   return 'special';
@@ -762,19 +894,52 @@ function categorizeKeycode(k) {
 
 function renderKeymapTab(scopeLabel) {
   const isVia = hid.isConnected && hid.activeDriver === 'via';
+  const isCorsairG = store.state.modelId === 'corsair_k95_platinum' || (hid.isConnected && hid.activeDriver === 'corsair');
+  if (isCorsairG && store.state.selectedKeys.length === 1 && /^CorsairG[1-6]$/.test(store.state.selectedKeys[0])) {
+    selectedCorsairGSlot = store.state.selectedKeys[0];
+  }
   const activeKcObj = QMK_KEYCODES.find((k) => k.code === selectedViaKeycode) || QMK_KEYCODES[0];
+  const gSlotShort = selectedCorsairGSlot.replace('Corsair', '');
 
   deckPrimary.innerHTML = `
     <div class="panel-header">
       <div>
-        <h2 class="panel-title">Keymap &amp; Layers (VIA / QMK)</h2>
-        <p class="panel-subtitle">Remap keys live on VIA / Vial / QMK keyboards · <strong>${scopeLabel}</strong></p>
+        <h2 class="panel-title">${isCorsairG ? 'Programmable G-Keys &amp; Keymap' : 'Keymap &amp; Layers (VIA / QMK)'}</h2>
+        <p class="panel-subtitle">${
+          isCorsairG
+            ? 'Bind Corsair G1–G6 macro keys (active while OpenKeyboard Bridge runs in the tray)'
+            : `Remap keys live on VIA / Vial / QMK keyboards · <strong>${scopeLabel}</strong>`
+        }</p>
       </div>
-      <button id="btnProbeVia" class="btn btn-secondary">Probe VIA Info</button>
+      ${isCorsairG ? '' : '<button id="btnProbeVia" class="btn btn-secondary">Probe VIA Info</button>'}
     </div>
 
+    ${
+      isCorsairG
+        ? `
+    <div class="control-card" style="margin-bottom:10px;">
+      <div class="control-row" style="flex-wrap:wrap; gap:8px;">
+        <span class="micro-label">CORSAIR PROGRAMMABLE G-KEYS (G1–G6)</span>
+        <span style="font-size:11px; color:var(--text-muted);">Click a G-key below, choose any key tile, then click <strong>Bind to ${gSlotShort}</strong></span>
+      </div>
+      <div class="preset-strip" style="margin-top:6px;">
+        ${['CorsairG1', 'CorsairG2', 'CorsairG3', 'CorsairG4', 'CorsairG5', 'CorsairG6']
+          .map((gCode, idx) => {
+            const boundKc = corsairGKeyBindings[gCode] || (0x0068 + idx);
+            const boundLabel = QMK_KEYCODES.find((k) => k.code === boundKc)?.label || `0x${boundKc.toString(16).toUpperCase()}`;
+            return `<button class="chip-btn ${selectedCorsairGSlot === gCode ? 'active' : ''}" data-gkey-slot="${gCode}"><strong>G${idx + 1}</strong> → ${boundLabel}</button>`;
+          })
+          .join('')}
+      </div>
+    </div>`
+        : ''
+    }
+
     <div class="control-card">
-      <div class="control-row" style="flex-wrap:wrap; gap:10px;">
+      ${
+        isCorsairG
+          ? ''
+          : `<div class="control-row" style="flex-wrap:wrap; gap:10px;">
         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
           <span class="micro-label" style="margin-right:4px;">LAYER</span>
           ${[0, 1, 2, 3]
@@ -790,7 +955,8 @@ function renderKeymapTab(scopeLabel) {
           <label class="micro-label" for="viaColInp">COL</label>
           <input id="viaColInp" type="number" min="0" max="20" value="0" class="select-pill" style="width:54px;" />
         </div>
-      </div>
+      </div>`
+      }
 
       <div class="control-row" style="flex-wrap:wrap; gap:8px; margin-top:4px;">
         <div class="preset-strip" id="viaCatTabs">
@@ -816,11 +982,17 @@ function renderKeymapTab(scopeLabel) {
           Selected keycode: <strong id="viaSelectedLabel" style="color:var(--text-primary);">${activeKcObj.label}</strong>
           <span class="mono" style="color:var(--text-muted); margin-left:6px;">0x${activeKcObj.code.toString(16).padStart(4, '0').toUpperCase()}</span>
         </div>
-        <button id="btnApplyViaKey" class="btn ${isVia ? 'btn-primary' : 'btn-demo-muted'}" ${isVia ? '' : 'disabled title="Connect a VIA / QMK keyboard via USB to write live keymaps"'}>${isVia ? 'Write Keycode Live' : 'Simulate Keycode (Demo)'}</button>
+        ${
+          isCorsairG
+            ? `<button id="btnBindCorsairGKey" class="btn btn-primary">Bind to ${gSlotShort}</button>`
+            : `<button id="btnApplyViaKey" class="btn ${isVia ? 'btn-primary' : 'btn-demo-muted'}" ${isVia ? '' : 'disabled title="Connect a VIA / QMK keyboard via USB to write live keymaps"'}>${isVia ? 'Write Keycode Live' : 'Simulate Keycode (Demo)'}</button>`
+        }
       </div>
       <div style="font-size:11px; color:var(--text-muted);">
         ${
-          isVia
+          isCorsairG
+            ? 'Hardware Profile, Brightness, and Win-Lock buttons stay active natively. G1–G6 emit your bound keys across Windows while OpenKeyboard-Bridge.exe is running in the tray.'
+            : isVia
             ? 'Connected to a VIA/QMK Raw HID keyboard (UsagePage 0xFF60). Changes apply immediately.'
             : 'Connect any VIA / Vial / Keychron QMK keyboard via USB to write live keymaps.'
         }
@@ -877,36 +1049,68 @@ function renderKeymapTab(scopeLabel) {
     });
   });
 
-  document.getElementById('btnProbeVia').addEventListener('click', async () => {
-    if (!hid.isConnected || hid.activeDriver !== 'via') {
-      showToast('Connect a VIA/QMK keyboard first to probe VIA protocol version.', 'warn');
-      return;
-    }
-    try {
-      await hid.probeViaKeyboard();
-      showToast('Probed VIA protocol & layer count — check WebHID Log for RX bytes!', 'success');
-    } catch (err) {
-      showToast(`VIA probe failed: ${err.message}`, 'warn');
-    }
+  deckPrimary.querySelectorAll('[data-gkey-slot]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedCorsairGSlot = btn.dataset.gkeySlot;
+      selectedViaKeycode = corsairGKeyBindings[selectedCorsairGSlot] || 0x0068;
+      renderKeymapTab(scopeLabel);
+    });
   });
 
-  document.getElementById('btnApplyViaKey').addEventListener('click', async () => {
-    const layer = selectedViaLayer;
-    const row = parseInt(document.getElementById('viaRowInp').value, 10) || 0;
-    const col = parseInt(document.getElementById('viaColInp').value, 10) || 0;
-    const kc = selectedViaKeycode;
-    try {
-      const res = await hid.sendViaKeycode(layer, row, col, kc);
+  const btnBindG = document.getElementById('btnBindCorsairGKey');
+  if (btnBindG) {
+    btnBindG.addEventListener('click', async () => {
+      corsairGKeyBindings[selectedCorsairGSlot] = selectedViaKeycode;
+      saveCorsairGKeysLocal();
+      await syncCorsairGKeysToBridge();
+      const found = QMK_KEYCODES.find((x) => x.code === selectedViaKeycode);
+      const shortG = selectedCorsairGSlot.replace('Corsair', '');
       showToast(
-        res.simulated
-          ? `Simulated VIA keymap write L${layer} (${row},${col}) in Demo Mode.`
-          : `Sent VIA keycode 0x${kc.toString(16).toUpperCase()} to Layer ${layer} (${row},${col})!`,
-        res.simulated ? 'info' : 'success'
+        hid.bridgeAvailable
+          ? `Bound ${shortG} → ${found?.label || 'Key'} (live in OpenKeyboard Bridge)!`
+          : `Saved ${shortG} → ${found?.label || 'Key'} (run OpenKeyboard-Bridge.exe for OS-wide G-key output).`,
+        'success'
       );
-    } catch (err) {
-      showToast(`VIA keycode write failed: ${err.message}`, 'warn');
-    }
-  });
+      renderKeymapTab(scopeLabel);
+    });
+  }
+
+  const probeBtn = document.getElementById('btnProbeVia');
+  if (probeBtn) {
+    probeBtn.addEventListener('click', async () => {
+      if (!hid.isConnected || hid.activeDriver !== 'via') {
+        showToast('Connect a VIA/QMK keyboard first to probe VIA protocol version.', 'warn');
+        return;
+      }
+      try {
+        await hid.probeViaKeyboard();
+        showToast('Probed VIA protocol & layer count — check WebHID Log for RX bytes!', 'success');
+      } catch (err) {
+        showToast(`VIA probe failed: ${err.message}`, 'warn');
+      }
+    });
+  }
+
+  const applyViaBtn = document.getElementById('btnApplyViaKey');
+  if (applyViaBtn) {
+    applyViaBtn.addEventListener('click', async () => {
+      const layer = selectedViaLayer;
+      const row = parseInt(document.getElementById('viaRowInp').value, 10) || 0;
+      const col = parseInt(document.getElementById('viaColInp').value, 10) || 0;
+      const kc = selectedViaKeycode;
+      try {
+        const res = await hid.sendViaKeycode(layer, row, col, kc);
+        showToast(
+          res.simulated
+            ? `Simulated VIA keymap write L${layer} (${row},${col}) in Demo Mode.`
+            : `Sent VIA keycode 0x${kc.toString(16).toUpperCase()} to Layer ${layer} (${row},${col})!`,
+          res.simulated ? 'info' : 'success'
+        );
+      } catch (err) {
+        showToast(`VIA keycode write failed: ${err.message}`, 'warn');
+      }
+    });
+  }
 }
 
 function renderPresetsTab() {
@@ -1253,8 +1457,7 @@ async function openBridgePicker() {
         } else if (res.driver === 'royuan') {
           await hid.probeRoyuanKeyboard().catch(() => {});
         } else if (res.driver === 'corsair') {
-          store.setTab('rgb');
-          await hid.probeCorsairKeyboard().catch(() => {});
+          await initConnectedCorsair();
         }
       });
       bridgeDeviceList.appendChild(btn);
@@ -1382,9 +1585,9 @@ btnConnectHid.addEventListener('click', async () => {
         return;
       }
       store.setModel(inferModelForDevice(res, res.detectedModelId), res.productName);
-      if (res.driver === 'corsair' || res.driver === 'razer') store.setTab('rgb');
+      if (res.driver === 'corsair') initConnectedCorsair();
+      else if (res.driver === 'razer') store.setTab('rgb');
       else if (res.driver === 'via') store.setTab('keymap');
-      if (res.driver === 'corsair') hid.probeCorsairKeyboard().catch(() => {});
       showToast(`Connected to ${res.productName} via WebHID!`, 'success');
     } catch (err) {
       showToast(err.message || 'WebHID connection cancelled or blocked. Close vendor software and retry, or run OpenKeyboard-Bridge.exe.', 'warn', 0);
@@ -1418,7 +1621,9 @@ btnSaveKeyboard.addEventListener('click', async () => {
     const liveMap = keyboardView.getLiveRgbMap();
     const res = await hid.flashProfile(store.state.modelId, store.activeProfile, liveMap);
     store.markSaved();
-    if (!res.simulated && ['wave', 'breathe', 'orange_pulse'].includes(store.activeProfile.rgb?.mode) && hid.activeDriver !== 'corsair') {
+    const corsairPid = hid.bridgeDevice?.productId || hid.device?.productId || 0;
+    const isCorsairHwAnim = hid.activeDriver === 'corsair' && (corsairPid === 0x1b49 || corsairPid === 0x1b55);
+    if (!res.simulated && ['wave', 'breathe', 'orange_pulse'].includes(store.activeProfile.rgb?.mode) && !isCorsairHwAnim) {
       await startRgbStream();
     } else {
       await stopRgbStream();
@@ -1496,6 +1701,33 @@ window.addEventListener('focus', clearStuckKeys);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) clearStuckKeys();
 });
+
+// Live Corsair G1–G6 key highlight (WebHID inputreport + Bridge /api/corsair/gkeys polling)
+hid.onGKey((gStates) => {
+  if (!store.state.liveKeyTest) return;
+  for (const st of gStates) {
+    keyboardView.setKeyPressed(st.code, st.pressed);
+  }
+});
+
+let lastBridgeGMask = 0;
+setInterval(async () => {
+  if (!store.state.liveKeyTest || !hid.isConnected || hid.transport !== 'bridge' || hid.activeDriver !== 'corsair') return;
+  try {
+    const res = await fetch(`${hid.bridgeUrl}/api/corsair/gkeys`);
+    if (!res.ok) return;
+    const data = await res.json();
+    const mask = data.mask || 0;
+    if (mask !== lastBridgeGMask) {
+      for (let i = 0; i < 6; i++) {
+        keyboardView.setKeyPressed(`CorsairG${i + 1}`, (mask & (1 << i)) !== 0);
+      }
+      lastBridgeGMask = mask;
+    }
+  } catch {
+    // ignore
+  }
+}, 90);
 
 /* ==================== Landing Screen & 3D Rotating Carousel ==================== */
 const SHOWCASE_KEYBOARDS = [
@@ -1859,8 +2091,7 @@ async function scanLandingUsbDevices() {
           store.setTab('keymap');
           await hid.probeViaKeyboard().catch(() => {});
         } else if (res.driver === 'corsair') {
-          store.setTab('rgb');
-          await hid.probeCorsairKeyboard().catch(() => {});
+          await initConnectedCorsair();
         }
       });
       landingDetectedList.appendChild(btn);
@@ -1940,10 +2171,10 @@ if (btnHeroConnect) {
           return;
         }
         store.setModel(inferModelForDevice(res, res.detectedModelId), res.productName);
-        if (res.driver === 'corsair' || res.driver === 'razer') store.setTab('rgb');
+        if (res.driver === 'razer') store.setTab('rgb');
         else if (res.driver === 'via') store.setTab('keymap');
         enterConfigurator();
-        if (res.driver === 'corsair') hid.probeCorsairKeyboard().catch(() => {});
+        if (res.driver === 'corsair') initConnectedCorsair();
         showToast(`Connected to ${res.productName} via WebHID!`, 'success');
       } catch (err) {
         showToast(err.message || 'WebHID connection cancelled or blocked. Close vendor software and retry, or run OpenKeyboard-Bridge.exe.', 'warn', 0);
@@ -1959,10 +2190,10 @@ if (btnHeroConnect) {
         const res = await hid.connectWebHid();
         if (!res) return;
         store.setModel(inferModelForDevice(res, res.detectedModelId), res.productName);
-        if (res.driver === 'corsair' || res.driver === 'razer') store.setTab('rgb');
+        if (res.driver === 'razer') store.setTab('rgb');
         else if (res.driver === 'via') store.setTab('keymap');
         enterConfigurator();
-        if (res.driver === 'corsair') hid.probeCorsairKeyboard().catch(() => {});
+        if (res.driver === 'corsair') initConnectedCorsair();
         showToast(`Connected to ${res.productName} via WebHID!`, 'success');
       } catch (err) {
         showToast(err.message || 'On Firefox, download and run OpenKeyboard-Bridge.exe to connect via Local HID Bridge.', 'warn', 0);

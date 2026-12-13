@@ -162,6 +162,203 @@ namespace OpenKeyboard
         [DllImport("hid.dll", SetLastError = true)]
         private static extern bool HidD_SetOutputReport(SafeFileHandle hidDeviceObject, byte[] lpReportBuffer, uint reportBufferLength);
 
+        [DllImport("user32.dll")]
+        private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+
+        private const uint KEYEVENTF_KEYUP = 0x0002;
+
+        private static readonly object GKeyLock = new object();
+        private static Thread GKeyThread = null;
+        private static volatile bool GKeyRunning = false;
+        private static string GKeyDevicePath = "";
+        public static volatile int LastGKeyMask = 0;
+        public static int[] GKeyBindings = new int[] { 0x0068, 0x0069, 0x006A, 0x006B, 0x006C, 0x006D }; // F13..F18
+
+        private static string GetGKeyConfigPath()
+        {
+            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OpenKeyboard");
+            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+            return Path.Combine(dir, "corsair_gkeys.json");
+        }
+
+        public static void LoadGKeyBindings()
+        {
+            try
+            {
+                string p = GetGKeyConfigPath();
+                if (!File.Exists(p)) return;
+                var ser = new JavaScriptSerializer();
+                var arr = ser.Deserialize<int[]>(File.ReadAllText(p, Encoding.UTF8));
+                if (arr != null && arr.Length == 6)
+                {
+                    lock (GKeyLock) { Array.Copy(arr, GKeyBindings, 6); }
+                }
+            }
+            catch { }
+        }
+
+        public static void SaveGKeyBindings(int[] nextBindings)
+        {
+            if (nextBindings == null || nextBindings.Length != 6) return;
+            lock (GKeyLock) { Array.Copy(nextBindings, GKeyBindings, 6); }
+            try
+            {
+                var ser = new JavaScriptSerializer();
+                File.WriteAllText(GetGKeyConfigPath(), ser.Serialize(nextBindings), Encoding.UTF8);
+            }
+            catch { }
+        }
+
+        private static byte QmkKeycodeToWinVk(int kc)
+        {
+            if (kc >= 0x04 && kc <= 0x1D) return (byte)('A' + (kc - 0x04));
+            if (kc >= 0x1E && kc <= 0x26) return (byte)('1' + (kc - 0x1E));
+            if (kc == 0x27) return (byte)'0';
+            if (kc == 0x28) return 0x0D; // Enter
+            if (kc == 0x29) return 0x1B; // Escape
+            if (kc == 0x2A) return 0x08; // Backspace
+            if (kc == 0x2B) return 0x09; // Tab
+            if (kc == 0x2C) return 0x20; // Space
+            if (kc == 0x2D) return 0xBD; // -
+            if (kc == 0x2E) return 0xBB; // =
+            if (kc == 0x2F) return 0xDB; // [
+            if (kc == 0x30) return 0xDD; // ]
+            if (kc == 0x31) return 0xDC; // \
+            if (kc == 0x33) return 0xBA; // ;
+            if (kc == 0x34) return 0xDE; // '
+            if (kc == 0x35) return 0xC0; // `
+            if (kc == 0x36) return 0xBC; // ,
+            if (kc == 0x37) return 0xBE; // .
+            if (kc == 0x38) return 0xBF; // /
+            if (kc == 0x39) return 0x14; // CapsLock
+            if (kc >= 0x3A && kc <= 0x45) return (byte)(0x70 + (kc - 0x3A)); // F1..F12
+            if (kc >= 0x68 && kc <= 0x73) return (byte)(0x7C + (kc - 0x68)); // F13..F24
+            if (kc == 0x46) return 0x2C; // PrintScreen
+            if (kc == 0x47) return 0x91; // ScrollLock
+            if (kc == 0x48) return 0x13; // Pause
+            if (kc == 0x49) return 0x2D; // Insert
+            if (kc == 0x4A) return 0x24; // Home
+            if (kc == 0x4B) return 0x21; // PageUp
+            if (kc == 0x4C) return 0x2E; // Delete
+            if (kc == 0x4D) return 0x23; // End
+            if (kc == 0x4E) return 0x22; // PageDown
+            if (kc == 0x4F) return 0x27; // Right
+            if (kc == 0x50) return 0x25; // Left
+            if (kc == 0x51) return 0x28; // Down
+            if (kc == 0x52) return 0x26; // Up
+            if (kc == 0x7F || kc == 0xA8) return 0xAD; // Mute
+            if (kc == 0x80 || kc == 0xA9) return 0xAF; // VolUp
+            if (kc == 0x81 || kc == 0xAA) return 0xAE; // VolDown
+            if (kc == 0xAE) return 0xB3; // Play/Pause
+            if (kc == 0xAB) return 0xB0; // Next Track
+            if (kc == 0xAC) return 0xB1; // Prev Track
+            if (kc == 0xE0) return 0xA2; // LCtrl
+            if (kc == 0xE1) return 0xA0; // LShift
+            if (kc == 0xE2) return 0xA4; // LAlt
+            if (kc == 0xE3) return 0x5B; // LWin
+            if (kc == 0xE4) return 0xA3; // RCtrl
+            if (kc == 0xE5) return 0xA1; // RShift
+            if (kc == 0xE6) return 0xA5; // RAlt
+            if (kc == 0xE7) return 0x5C; // RWin
+            return 0;
+        }
+
+        public static void StopGKeyListener()
+        {
+            Thread toJoin = null;
+            lock (GKeyLock)
+            {
+                GKeyRunning = false;
+                GKeyDevicePath = "";
+                toJoin = GKeyThread;
+                GKeyThread = null;
+            }
+            if (toJoin != null && toJoin.IsAlive) toJoin.Join(350);
+            LastGKeyMask = 0;
+        }
+
+        public static void StartCorsairGKeyListener(string devicePath)
+        {
+            if (string.IsNullOrEmpty(devicePath)) return;
+            lock (GKeyLock)
+            {
+                if (GKeyRunning && string.Equals(GKeyDevicePath, devicePath, StringComparison.OrdinalIgnoreCase))
+                    return;
+            }
+            StopGKeyListener();
+            LoadGKeyBindings();
+
+            lock (GKeyLock)
+            {
+                GKeyRunning = true;
+                GKeyDevicePath = devicePath;
+                GKeyThread = new Thread(() =>
+                {
+                    int prevMask = 0;
+                    byte[] inBuf = new byte[65];
+                    try
+                    {
+                        using (var handle = CreateFile(devicePath, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, IntPtr.Zero))
+                        {
+                            if (handle.IsInvalid) return;
+                            IntPtr ev = CreateEvent(IntPtr.Zero, true, false, null);
+                            try
+                            {
+                                while (GKeyRunning)
+                                {
+                                    Array.Clear(inBuf, 0, inBuf.Length);
+                                    var ov = new OVERLAPPED();
+                                    ov.hEvent = ev;
+                                    uint readBytes = 0;
+                                    bool ok = ReadFile(handle, inBuf, (uint)inBuf.Length, out readBytes, ref ov);
+                                    if (!ok)
+                                    {
+                                        uint wait = WaitForSingleObject(ev, 200);
+                                        if (wait == 0)
+                                        {
+                                            GetOverlappedResult(handle, ref ov, out readBytes, false);
+                                            ok = true;
+                                        }
+                                        else
+                                        {
+                                            CancelIo(handle);
+                                        }
+                                    }
+                                    if (!ok || readBytes < 18) continue;
+
+                                    int off = (inBuf[0] == 0x03) ? 1 : (inBuf[0] == 0x00 && inBuf[1] == 0x03 ? 2 : -1);
+                                    if (off < 0 || off + 15 >= readBytes) continue;
+
+                                    int mask = inBuf[off + 15] & 0x3F;
+                                    LastGKeyMask = mask;
+                                    int changed = mask ^ prevMask;
+                                    if (changed != 0)
+                                    {
+                                        for (int g = 0; g < 6; g++)
+                                        {
+                                            int bit = 1 << g;
+                                            if ((changed & bit) == 0) continue;
+                                            int kc;
+                                            lock (GKeyLock) { kc = GKeyBindings[g]; }
+                                            byte vk = QmkKeycodeToWinVk(kc);
+                                            if (vk == 0) continue;
+                                            bool down = (mask & bit) != 0;
+                                            keybd_event(vk, 0, down ? 0u : KEYEVENTF_KEYUP, UIntPtr.Zero);
+                                        }
+                                        prevMask = mask;
+                                    }
+                                }
+                            }
+                            finally { if (ev != IntPtr.Zero) CloseHandle(ev); }
+                        }
+                    }
+                    catch { }
+                });
+                GKeyThread.IsBackground = true;
+                GKeyThread.Start();
+            }
+        }
+
         private static readonly object RgbLock = new object();
         private static Thread RgbThread = null;
         private static volatile bool RgbRunning = false;
@@ -268,6 +465,122 @@ namespace OpenKeyboard
 
                                 if (!HidD_SetFeature(handle, report, (uint)report.Length)) break;
                                 Thread.Sleep(40);
+                            }
+                        }
+                    }
+                    catch { }
+                    finally
+                    {
+                        if (!RgbRunning) { ActiveRgbMode = "Idle"; NotifyStatus(); }
+                    }
+                });
+                RgbThread.IsBackground = true;
+                RgbThread.Start();
+            }
+        }
+
+        private static bool WriteOutput65(SafeFileHandle handle, byte[] pkt65)
+        {
+            uint written = 0;
+            if (WriteFile(handle, pkt65, (uint)pkt65.Length, out written, IntPtr.Zero)) return true;
+            return HidD_SetOutputReport(handle, pkt65, (uint)pkt65.Length);
+        }
+
+        public static void StartCorsairRgbAnimation(string devicePath, int pid, string mode, int brightness, int speed, byte pr, byte pg, byte pb, byte sr, byte sg, byte sb, int[] ledIndices, double[] colPositions)
+        {
+            StopRgbAnimation();
+            double bright = Math.Max(0, Math.Min(100, brightness)) / 100.0;
+            double spd = Math.Max(10, Math.Min(100, speed));
+            int count = ledIndices.Length;
+            int tailLen = (pid == 0x1B2D || pid == 0x1B82 || pid == 0x1B11) ? 48 : 24;
+
+            lock (RgbLock)
+            {
+                RgbRunning = true;
+                ActiveRgbMode = mode + " (Corsair 22 FPS)";
+                NotifyStatus();
+
+                RgbThread = new Thread(() =>
+                {
+                    double phase = 0.0;
+                    byte[] red = new byte[168];
+                    byte[] grn = new byte[168];
+                    byte[] blu = new byte[168];
+                    byte[] pkt = new byte[65];
+                    try
+                    {
+                        using (var handle = CreateFile(devicePath, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero))
+                        {
+                            if (handle.IsInvalid) return;
+                            while (RgbRunning)
+                            {
+                                Array.Clear(red, 0, 168);
+                                Array.Clear(grn, 0, 168);
+                                Array.Clear(blu, 0, 168);
+                                phase += 0.038 + spd * 0.0020;
+
+                                for (int i = 0; i < count; i++)
+                                {
+                                    int idx = ledIndices[i];
+                                    if (idx < 0 || idx >= 168) continue;
+                                    double col = colPositions[i];
+                                    byte r = pr, g = pg, b = pb;
+                                    if (mode == "wave")
+                                    {
+                                        HslToRgb(col * 18.0 + phase * 45.0, 0.95, 0.54, out r, out g, out b);
+                                    }
+                                    else if (mode == "breathe")
+                                    {
+                                        double pulse = 0.16 + 0.84 * (0.5 + 0.5 * Math.Sin(phase * 1.8));
+                                        r = (byte)(pr * pulse);
+                                        g = (byte)(pg * pulse);
+                                        b = (byte)(pb * pulse);
+                                    }
+                                    else if (mode == "cyberpunk")
+                                    {
+                                        if (col >= 8.0) { r = sr; g = sg; b = sb; }
+                                    }
+                                    else if (mode == "orange_pulse")
+                                    {
+                                        double wave = 0.20 + 0.80 * (0.5 + 0.5 * Math.Sin(phase * 2.2 - col * 0.42));
+                                        r = (byte)(255 * wave);
+                                        g = (byte)(85 * wave);
+                                        b = 0;
+                                    }
+                                    red[idx] = (byte)Math.Max(0, Math.Min(255, (int)Math.Round(r * bright)));
+                                    grn[idx] = (byte)Math.Max(0, Math.Min(255, (int)Math.Round(g * bright)));
+                                    blu[idx] = (byte)Math.Max(0, Math.Min(255, (int)Math.Round(b * bright)));
+                                }
+
+                                byte[][] chans = new byte[][] { red, grn, blu };
+                                for (int ch = 0; ch < 3 && RgbRunning; ch++)
+                                {
+                                    byte[] arr = chans[ch];
+                                    // Stream chunk 1 (0..59)
+                                    Array.Clear(pkt, 0, 65);
+                                    pkt[1] = 0x7F; pkt[2] = 1; pkt[3] = 60;
+                                    Array.Copy(arr, 0, pkt, 5, 60);
+                                    if (!WriteOutput65(handle, pkt)) { RgbRunning = false; break; }
+
+                                    // Stream chunk 2 (60..119)
+                                    Array.Clear(pkt, 0, 65);
+                                    pkt[1] = 0x7F; pkt[2] = 2; pkt[3] = 60;
+                                    Array.Copy(arr, 60, pkt, 5, 60);
+                                    if (!WriteOutput65(handle, pkt)) { RgbRunning = false; break; }
+
+                                    // Stream chunk 3 (120..120+tailLen-1)
+                                    Array.Clear(pkt, 0, 65);
+                                    pkt[1] = 0x7F; pkt[2] = 3; pkt[3] = (byte)tailLen;
+                                    Array.Copy(arr, 120, pkt, 5, tailLen);
+                                    if (!WriteOutput65(handle, pkt)) { RgbRunning = false; break; }
+
+                                    // Submit channel (07 28 ch+1 03 finish)
+                                    Array.Clear(pkt, 0, 65);
+                                    pkt[1] = 0x07; pkt[2] = 0x28; pkt[3] = (byte)(ch + 1); pkt[4] = 3; pkt[5] = (byte)(ch == 2 ? 2 : 1);
+                                    if (!WriteOutput65(handle, pkt)) { RgbRunning = false; break; }
+                                }
+
+                                Thread.Sleep(45);
                             }
                         }
                     }
@@ -648,6 +961,7 @@ namespace OpenKeyboard
         public void Stop()
         {
             NativeHid.StopRgbAnimation();
+            NativeHid.StopGKeyListener();
             try { _listener.Stop(); _listener.Close(); } catch { }
         }
 
@@ -804,23 +1118,70 @@ namespace OpenKeyboard
                 {
                     var body = ReadJsonBody(req);
                     string devPath = Convert.ToString(body["path"]);
+                    string drv = body.ContainsKey("driver") ? Convert.ToString(body["driver"]) : "steelseries";
+                    int pid = body.ContainsKey("pid") ? Convert.ToInt32(body["pid"]) : 0x1B2D;
                     string mode = Convert.ToString(body["mode"]);
                     int br = body.ContainsKey("brightness") ? Convert.ToInt32(body["brightness"]) : 100;
                     int sp = body.ContainsKey("speed") ? Convert.ToInt32(body["speed"]) : 50;
                     byte pr = body.ContainsKey("r") ? Convert.ToByte(body["r"]) : (byte)255;
                     byte pg = body.ContainsKey("g") ? Convert.ToByte(body["g"]) : (byte)85;
                     byte pb = body.ContainsKey("b") ? Convert.ToByte(body["b"]) : (byte)0;
+                    byte sr = body.ContainsKey("sr") ? Convert.ToByte(body["sr"]) : (byte)0;
+                    byte sg = body.ContainsKey("sg") ? Convert.ToByte(body["sg"]) : (byte)210;
+                    byte sb = body.ContainsKey("sb") ? Convert.ToByte(body["sb"]) : (byte)255;
                     var keys = body["keys"] as ArrayList;
-                    byte[] hids = new byte[keys.Count];
-                    double[] cols = new double[keys.Count];
-                    for (int i = 0; i < keys.Count; i++)
+                    if (string.Equals(drv, "corsair", StringComparison.OrdinalIgnoreCase))
                     {
-                        var k = keys[i] as Dictionary<string, object>;
-                        hids[i] = Convert.ToByte(k["hid"]);
-                        cols[i] = Convert.ToDouble(k["col"]);
+                        int[] leds = new int[keys.Count];
+                        double[] cols = new double[keys.Count];
+                        for (int i = 0; i < keys.Count; i++)
+                        {
+                            var k = keys[i] as Dictionary<string, object>;
+                            leds[i] = Convert.ToInt32(k["led"]);
+                            cols[i] = Convert.ToDouble(k["col"]);
+                        }
+                        NativeHid.StartCorsairRgbAnimation(devPath, pid, mode, br, sp, pr, pg, pb, sr, sg, sb, leds, cols);
+                        SendJson(resp, 200, new { ok = true, message = "Native Corsair 24-bit RGB stream started (" + mode + " @ 22 FPS)" });
                     }
-                    NativeHid.StartRgbAnimation(devPath, mode, br, sp, pr, pg, pb, hids, cols);
-                    SendJson(resp, 200, new { ok = true, message = "Native tray RGB stream started (" + mode + " @ 25 FPS)" });
+                    else
+                    {
+                        byte[] hids = new byte[keys.Count];
+                        double[] cols = new double[keys.Count];
+                        for (int i = 0; i < keys.Count; i++)
+                        {
+                            var k = keys[i] as Dictionary<string, object>;
+                            hids[i] = Convert.ToByte(k["hid"]);
+                            cols[i] = Convert.ToDouble(k["col"]);
+                        }
+                        NativeHid.StartRgbAnimation(devPath, mode, br, sp, pr, pg, pb, hids, cols);
+                        SendJson(resp, 200, new { ok = true, message = "Native tray RGB stream started (" + mode + " @ 25 FPS)" });
+                    }
+                }
+                else if (path == "/api/corsair/gkeys" && req.HttpMethod == "GET")
+                {
+                    int[] copy = new int[6];
+                    Array.Copy(NativeHid.GKeyBindings, copy, 6);
+                    SendJson(resp, 200, new { ok = true, mask = NativeHid.LastGKeyMask, bindings = copy });
+                }
+                else if (path == "/api/corsair/gkeys" && req.HttpMethod == "POST")
+                {
+                    var body = ReadJsonBody(req);
+                    if (body.ContainsKey("bindings") && body["bindings"] is ArrayList)
+                    {
+                        var list = body["bindings"] as ArrayList;
+                        if (list.Count == 6)
+                        {
+                            int[] next = new int[6];
+                            for (int i = 0; i < 6; i++) next[i] = Convert.ToInt32(list[i]);
+                            NativeHid.SaveGKeyBindings(next);
+                        }
+                    }
+                    if (body.ContainsKey("path"))
+                    {
+                        string devPath = Convert.ToString(body["path"]);
+                        if (!string.IsNullOrEmpty(devPath)) NativeHid.StartCorsairGKeyListener(devPath);
+                    }
+                    SendJson(resp, 200, new { ok = true, message = "Corsair G1-G6 listener & keybindings active." });
                 }
                 else if (path == "/api/rgb/stop" && req.HttpMethod == "POST")
                 {

@@ -39,6 +39,7 @@ import {
   CORSAIR_USAGE_PAGE,
   buildCorsairFirmwareProbePacket,
   parseCorsairFirmwareReply,
+  parseCorsairGKeyInputReport,
   buildCorsairDirectRgbPackets,
   buildCorsairFlashPackets,
 } from '../drivers/corsairDriver.js';
@@ -169,6 +170,7 @@ export class SteelSeriesHidDriver {
     this.useFeatureReport = true;
     this.corsairIsIso = false;
     this.corsairInitialized = false;
+    this.gKeyListeners = new Set();
     this.logs = [];
     this.listeners = new Set();
 
@@ -202,6 +204,11 @@ export class SteelSeriesHidDriver {
       return this.device.productName || 'SteelSeries Apex Pro';
     }
     return null;
+  }
+
+  onGKey(fn) {
+    this.gKeyListeners.add(fn);
+    return () => this.gKeyListeners.delete(fn);
   }
 
   subscribe(fn) {
@@ -492,6 +499,12 @@ export class SteelSeriesHidDriver {
 
     preferred.addEventListener('inputreport', (event) => {
       const bytes = new Uint8Array(event.data.buffer);
+      if (this.activeDriver === 'corsair') {
+        const gStates = parseCorsairGKeyInputReport(bytes);
+        if (gStates) {
+          for (const fn of this.gKeyListeners) fn(gStates);
+        }
+      }
       this.log('rx', `IN [0x${event.reportId.toString(16).padStart(2, '0')}] ${toHex(bytes)}`);
     });
 
