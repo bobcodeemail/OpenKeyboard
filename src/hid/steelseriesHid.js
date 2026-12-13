@@ -640,29 +640,6 @@ export class SteelSeriesHidDriver {
   buildActuationPackets(modelId, profile, liveColorMap = null, baseBlob = null) {
     const omniKeys = getOmniKeys(modelId);
     const packets = [];
-    // Corsair CUE (VID 0x1B1C, UsagePage 0xFFC2) 64B Output Report RGB & onboard hardware FX path
-    if (this.isConnected && this.activeDriver === 'corsair') {
-      const pid = this.bridgeDevice?.productId || this.device?.productId || 0x1b2d;
-      const packets = buildCorsairFlashPackets(profile, liveColorMap, {
-        pid,
-        isIso: this.corsairIsIso,
-      });
-      this.log('info', `Flashing Corsair profile "${profile.name}" (${packets.length} Output frames via ${modeLabel})...`);
-      for (const pkt of packets) {
-        await this.sendRawPacket(pkt.data, pkt.label, {
-          forceFeature: false,
-          targetLength: 65,
-          silent: pkt.silent,
-        });
-        if (pkt.delayAfterMs) {
-          await new Promise((r) => setTimeout(r, pkt.delayAfterMs));
-        }
-      }
-      this.corsairInitialized = !['wave', 'breathe', 'orange_pulse'].includes(profile.rgb?.mode);
-      this.log('info', `Corsair profile "${profile.name}" applied via ${modeLabel}.`);
-      return { packetCount: packets.length, simulated: false, modeLabel };
-    }
-
     const slotIndex = Math.max(0, Math.min(4, profile.slot || 0));
     const slotByte = (0x80 + slotIndex) & 0xff;
 
