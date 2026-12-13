@@ -264,6 +264,122 @@ export const KEYBOARD_MODELS = {
       ],
     ],
   },
+
+  corsair_k95_platinum: {
+    id: 'corsair_k95_platinum',
+    brand: 'Corsair',
+    name: 'Corsair K95 RGB Platinum',
+    subtitle: 'Full-Size + G1–G6 Macro Column + 19-Zone LightEdge RGB',
+    hasOled: false,
+    layoutClass: 'layout-full',
+    pids: [0x1b2d, 0x1b82, 0x1b11],
+    rows: [
+      [
+        k('CorsairG1', 'G1', 0x68), sp(0.25),
+        k('Escape', 'Esc', 0x29), sp(1),
+        k('F1', 'F1', 0x3a), k('F2', 'F2', 0x3b), k('F3', 'F3', 0x3c), k('F4', 'F4', 0x3d), sp(0.5),
+        k('F5', 'F5', 0x3e), k('F6', 'F6', 0x3f), k('F7', 'F7', 0x40), k('F8', 'F8', 0x41), sp(0.5),
+        k('F9', 'F9', 0x42), k('F10', 'F10', 0x43), k('F11', 'F11', 0x44), k('F12', 'F12', 0x45), sp(0.35),
+        k('PrintScreen', 'Prt', 0x46), k('ScrollLock', 'Scr', 0x47), k('Pause', 'Pse', 0x48), sp(0.35), sp(4),
+      ],
+      [
+        k('CorsairG2', 'G2', 0x69), sp(0.25),
+        ...ROW_NUM, sp(0.35),
+        k('Insert', 'Ins', 0x49), k('Home', 'Hm', 0x4a), k('PageUp', 'PgU', 0x4b), sp(0.35),
+        k('NumLock', 'Num', 0x53), k('NumpadDivide', '/', 0x54), k('NumpadMultiply', '*', 0x55), k('NumpadSubtract', '-', 0x56),
+      ],
+      [
+        k('CorsairG3', 'G3', 0x6a), sp(0.25),
+        ...ROW_QWERTY, sp(0.35),
+        k('Delete', 'Del', 0x4c), k('End', 'End', 0x4d), k('PageDown', 'PgD', 0x4e), sp(0.35),
+        k('Numpad7', '7', 0x5f), k('Numpad8', '8', 0x60), k('Numpad9', '9', 0x61), k('NumpadAdd', '+', 0x57),
+      ],
+      [
+        k('CorsairG4', 'G4', 0x6b), sp(0.25),
+        ...ROW_HOME, sp(3.7),
+        k('Numpad4', '4', 0x5c), k('Numpad5', '5', 0x5d), k('Numpad6', '6', 0x5e), k('NumpadAdd2', '+', 0x57),
+      ],
+      [
+        k('CorsairG5', 'G5', 0x6c), sp(0.25),
+        ...ROW_BOTTOM, sp(1.35),
+        k('ArrowUp', '↑', 0x52), sp(1.35),
+        k('Numpad1', '1', 0x59), k('Numpad2', '2', 0x5a), k('Numpad3', '3', 0x5b), k('NumpadEnter', 'Ent', 0x58),
+      ],
+      [
+        k('CorsairG6', 'G6', 0x6d), sp(0.25),
+        ...ROW_MODS_FN, sp(0.35),
+        k('ArrowLeft', '←', 0x50), k('ArrowDown', '↓', 0x51), k('ArrowRight', '→', 0x4f), sp(0.35),
+        k('Numpad0', '0', 0x62, 2), k('NumpadDecimal', '.', 0x63), k('NumpadEnter2', 'Ent', 0x58),
+      ],
+    ],
+  },
+
+  corsair_full: {
+    id: 'corsair_full',
+    brand: 'Corsair',
+    name: 'Corsair K70 / Strafe Full-Size',
+    subtitle: '100% Full-Size Mechanical · Per-Key RGB Lighting',
+    hasOled: false,
+    layoutClass: 'layout-full',
+    pids: [0x1b49, 0x1b6b, 0x1b55, 0x1b33, 0x1b38, 0x1b13, 0x1b4f, 0x1b20, 0x1b48, 0x1b3d],
+    rows: [
+      [
+        k('Escape', 'Esc', 0x29), sp(1),
+        k('F1', 'F1', 0x3a), k('F2', 'F2', 0x3b), k('F3', 'F3', 0x3c), k('F4', 'F4', 0x3d), sp(0.5),
+        k('F5', 'F5', 0x3e), k('F6', 'F6', 0x3f), k('F7', 'F7', 0x40), k('F8', 'F8', 0x41), sp(0.5),
+        k('F9', 'F9', 0x42), k('F10', 'F10', 0x43), k('F11', 'F11', 0x44), k('F12', 'F12', 0x45), sp(0.35),
+        k('PrintScreen', 'Prt', 0x46), k('ScrollLock', 'Scr', 0x47), k('Pause', 'Pse', 0x48), sp(0.35), sp(4),
+      ],
+      [
+        ...ROW_NUM, sp(0.35),
+        k('Insert', 'Ins', 0x49), k('Home', 'Hm', 0x4a), k('PageUp', 'PgU', 0x4b), sp(0.35),
+        k('NumLock', 'Num', 0x53), k('NumpadDivide', '/', 0x54), k('NumpadMultiply', '*', 0x55), k('NumpadSubtract', '-', 0x56),
+      ],
+      [
+        ...ROW_QWERTY, sp(0.35),
+        k('Delete', 'Del', 0x4c), k('End', 'End', 0x4d), k('PageDown', 'PgD', 0x4e), sp(0.35),
+        k('Numpad7', '7', 0x5f), k('Numpad8', '8', 0x60), k('Numpad9', '9', 0x61), k('NumpadAdd', '+', 0x57),
+      ],
+      [
+        ...ROW_HOME, sp(3.7),
+        k('Numpad4', '4', 0x5c), k('Numpad5', '5', 0x5d), k('Numpad6', '6', 0x5e), k('NumpadAdd2', '+', 0x57),
+      ],
+      [
+        ...ROW_BOTTOM, sp(1.35),
+        k('ArrowUp', '↑', 0x52), sp(1.35),
+        k('Numpad1', '1', 0x59), k('Numpad2', '2', 0x5a), k('Numpad3', '3', 0x5b), k('NumpadEnter', 'Ent', 0x58),
+      ],
+      [
+        ...ROW_MODS_FN, sp(0.35),
+        k('ArrowLeft', '←', 0x50), k('ArrowDown', '↓', 0x51), k('ArrowRight', '→', 0x4f), sp(0.35),
+        k('Numpad0', '0', 0x62, 2), k('NumpadDecimal', '.', 0x63), k('NumpadEnter2', 'Ent', 0x58),
+      ],
+    ],
+  },
+
+  corsair_tkl: {
+    id: 'corsair_tkl',
+    brand: 'Corsair',
+    name: 'Corsair K65 RGB TKL',
+    subtitle: '80% Tenkeyless Mechanical · Per-Key RGB Lighting',
+    hasOled: false,
+    layoutClass: 'layout-tkl',
+    pids: [0x1b17, 0x1b37, 0x1b39],
+    rows: [
+      [
+        k('Escape', 'Esc', 0x29), sp(1),
+        k('F1', 'F1', 0x3a), k('F2', 'F2', 0x3b), k('F3', 'F3', 0x3c), k('F4', 'F4', 0x3d), sp(0.5),
+        k('F5', 'F5', 0x3e), k('F6', 'F6', 0x3f), k('F7', 'F7', 0x40), k('F8', 'F8', 0x41), sp(0.5),
+        k('F9', 'F9', 0x42), k('F10', 'F10', 0x43), k('F11', 'F11', 0x44), k('F12', 'F12', 0x45), sp(0.35),
+        k('PrintScreen', 'Prt', 0x46), k('ScrollLock', 'Scr', 0x47), k('Pause', 'Pse', 0x48),
+      ],
+      [...ROW_NUM, sp(0.35), k('Insert', 'Ins', 0x49), k('Home', 'Hm', 0x4a), k('PageUp', 'PgU', 0x4b)],
+      [...ROW_QWERTY, sp(0.35), k('Delete', 'Del', 0x4c), k('End', 'End', 0x4d), k('PageDown', 'PgD', 0x4e)],
+      [...ROW_HOME],
+      [...ROW_BOTTOM, sp(1.35), k('ArrowUp', '↑', 0x52)],
+      [...ROW_MODS_FN, sp(0.35), k('ArrowLeft', '←', 0x50), k('ArrowDown', '↓', 0x51), k('ArrowRight', '→', 0x4f)],
+    ],
+  },
 };
 
 export function getAllKeys(modelId) {

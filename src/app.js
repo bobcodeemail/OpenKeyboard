@@ -1252,6 +1252,9 @@ async function openBridgePicker() {
           await hid.probeViaKeyboard().catch(() => {});
         } else if (res.driver === 'royuan') {
           await hid.probeRoyuanKeyboard().catch(() => {});
+        } else if (res.driver === 'corsair') {
+          store.setTab('rgb');
+          await hid.probeCorsairKeyboard().catch(() => {});
         }
       });
       bridgeDeviceList.appendChild(btn);
@@ -1379,6 +1382,9 @@ btnConnectHid.addEventListener('click', async () => {
         return;
       }
       store.setModel(inferModelForDevice(res, res.detectedModelId), res.productName);
+      if (res.driver === 'corsair' || res.driver === 'razer') store.setTab('rgb');
+      else if (res.driver === 'via') store.setTab('keymap');
+      if (res.driver === 'corsair') hid.probeCorsairKeyboard().catch(() => {});
       showToast(`Connected to ${res.productName} via WebHID!`, 'success');
     } catch (err) {
       showToast(err.message || 'WebHID connection cancelled or blocked. Close vendor software and retry, or run OpenKeyboard-Bridge.exe.', 'warn', 0);
@@ -1412,7 +1418,7 @@ btnSaveKeyboard.addEventListener('click', async () => {
     const liveMap = keyboardView.getLiveRgbMap();
     const res = await hid.flashProfile(store.state.modelId, store.activeProfile, liveMap);
     store.markSaved();
-    if (!res.simulated && ['wave', 'breathe', 'orange_pulse'].includes(store.activeProfile.rgb?.mode)) {
+    if (!res.simulated && ['wave', 'breathe', 'orange_pulse'].includes(store.activeProfile.rgb?.mode) && hid.activeDriver !== 'corsair') {
       await startRgbStream();
     } else {
       await stopRgbStream();
@@ -1528,6 +1534,9 @@ const SHOWCASE_KEYBOARDS = [
 function inferModelForDevice(dev, detectedModelId) {
   if (detectedModelId && KEYBOARD_MODELS[detectedModelId]) return detectedModelId;
   const label = `${dev?.displayName || ''} ${dev?.productName || ''}`.toLowerCase();
+  if (label.includes('k95')) return 'corsair_k95_platinum';
+  if (label.includes('k65')) return 'corsair_tkl';
+  if (label.includes('corsair') || label.includes('k70') || label.includes('k68') || label.includes('k55') || label.includes('strafe') || dev?.driver === 'corsair') return 'corsair_full';
   if (label.includes('attack') || label.includes('x68') || label.includes('x65') || label.includes('r82') || dev?.driver === 'royuan') return 'attack_shark_x68he';
   if (label.includes('wooting')) return 'wooting_60he';
   if (label.includes('keychron') || label.includes('q1') || label.includes('75')) return 'keychron_q1_he';
@@ -1849,6 +1858,9 @@ async function scanLandingUsbDevices() {
         else if (res.driver === 'via') {
           store.setTab('keymap');
           await hid.probeViaKeyboard().catch(() => {});
+        } else if (res.driver === 'corsair') {
+          store.setTab('rgb');
+          await hid.probeCorsairKeyboard().catch(() => {});
         }
       });
       landingDetectedList.appendChild(btn);
@@ -1928,7 +1940,10 @@ if (btnHeroConnect) {
           return;
         }
         store.setModel(inferModelForDevice(res, res.detectedModelId), res.productName);
+        if (res.driver === 'corsair' || res.driver === 'razer') store.setTab('rgb');
+        else if (res.driver === 'via') store.setTab('keymap');
         enterConfigurator();
+        if (res.driver === 'corsair') hid.probeCorsairKeyboard().catch(() => {});
         showToast(`Connected to ${res.productName} via WebHID!`, 'success');
       } catch (err) {
         showToast(err.message || 'WebHID connection cancelled or blocked. Close vendor software and retry, or run OpenKeyboard-Bridge.exe.', 'warn', 0);
@@ -1944,7 +1959,10 @@ if (btnHeroConnect) {
         const res = await hid.connectWebHid();
         if (!res) return;
         store.setModel(inferModelForDevice(res, res.detectedModelId), res.productName);
+        if (res.driver === 'corsair' || res.driver === 'razer') store.setTab('rgb');
+        else if (res.driver === 'via') store.setTab('keymap');
         enterConfigurator();
+        if (res.driver === 'corsair') hid.probeCorsairKeyboard().catch(() => {});
         showToast(`Connected to ${res.productName} via WebHID!`, 'success');
       } catch (err) {
         showToast(err.message || 'On Firefox, download and run OpenKeyboard-Bridge.exe to connect via Local HID Bridge.', 'warn', 0);

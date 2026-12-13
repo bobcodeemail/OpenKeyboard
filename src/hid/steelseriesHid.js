@@ -34,6 +34,15 @@ import {
   buildRazerFlashPackets,
   buildRazerLedPacket,
 } from '../drivers/razerDriver.js';
+import {
+  CORSAIR_VID,
+  CORSAIR_USAGE_PAGE,
+  buildCorsairFirmwareProbePacket,
+  parseCorsairFirmwareReply,
+  buildCorsairDirectRgbPackets,
+  buildCorsairFlashPackets,
+} from '../drivers/corsairDriver.js';
+import { DEVICE_CATALOG } from '../drivers/registry.js';
 
 const REPORT_LENGTH = 64;
 
@@ -158,6 +167,8 @@ export class SteelSeriesHidDriver {
 
     this.reportId = 0x00;
     this.useFeatureReport = true;
+    this.corsairIsIso = false;
+    this.corsairInitialized = false;
     this.logs = [];
     this.listeners = new Set();
 
@@ -269,8 +280,8 @@ export class SteelSeriesHidDriver {
     this.transport = 'bridge';
 
     // Pick best report type from HIDP_CAPS
-    if (this.activeDriver === 'via') {
-      this.useFeatureReport = false; // VIA/QMK Raw HID uses 32B Output Reports
+    if (this.activeDriver === 'via' || this.activeDriver === 'corsair') {
+      this.useFeatureReport = false; // VIA (32B) & Corsair CUE (64B) use Output Reports
     } else if (this.activeDriver === 'royuan') {
       this.useFeatureReport = true; // Attack Shark / ROYUAN uses 64B Feature Reports on 0xFFFF
     } else if (dev.featureReportLength >= 512) {
@@ -283,6 +294,7 @@ export class SteelSeriesHidDriver {
       this.useFeatureReport = false;
     }
     this.reportId = 0x00;
+    this.corsairInitialized = false;
 
     this.log(
       'info',
@@ -361,6 +373,26 @@ export class SteelSeriesHidDriver {
     return true;
   }
 
+  async probeCorsairKeyboard() {
+    if (!this.isConnected || this.activeDriver !== 'corsair') return null;
+    this.corsairInitialized = false;
+    const pkt = buildCorsairFirmwareProbePacket();
+    const res = await this.sendRawPacket(pkt, 'Corsair Read Firmware Info (0x0E 0x01)', {
+      forceFeature: false,
+      targetLength: 65,
+      readReply: true,
+    });
+    if (res && res.reply) {
+      const info = parseCorsairFirmwareReply(res.reply);
+      if (info && info.isValid) {
+        this.corsairIsIso = info.isIso;
+        this.log('rx', `Corsair Firmware v${info.firmware} · Physical Layout: ${info.layoutName} (${info.isKeyboard ? 'Keyboard 0xC0' : 'Peripheral'})`);
+        return info;
+      }
+    }
+    return true;
+  }
+
   /**
    * Connect via native Chromium WebHID API (Chrome, Edge, Brave, Opera).
    * Uses explicit vendor UsagePage filters so the browser picker ONLY shows
@@ -374,12 +406,13 @@ export class SteelSeriesHidDriver {
     this.log('info', 'Requesting USB keyboard control interface via WebHID...');
     const devices = await navigator.hid.requestDevice({
       filters: [
-        { vendorId: STEELSERIES_VID, usagePage: 0xffc0 },       // SteelSeries Apex Pro control interface
-        { vendorId: ROYUAN_VID, usagePage: ROYUAN_USAGE_PAGE }, // Attack Shark / ROYUAN (0x3151, 0xFFFF)
-        { vendorId: RAZER_VID },                                // Razer Huntsman / BlackWidow (0x1532)
-        { usagePage: 0xff60, usage: 0x61 },                     // VIA / Vial / QMK / Keychron Raw HID
-        { vendorId: 0x31e3, usagePage: 0xff54 },                // Wooting Hall-effect
-        { vendorId: 0x03eb, usagePage: 0xff54 },                // Wooting legacy
+        { vendorId: STEELSERIES_VID, usagePage: 0xffc0 },         // SteelSeries Apex Pro control interface
+        { vendorId: ROYUAN_VID, usagePage: ROYUAN_USAGE_PAGE },   // Attack Shark / ROYUAN (0x3151, 0xFFFF)
+        { vendorId: CORSAIR_VID, usagePage: CORSAIR_USAGE_PAGE }, // Corsair CUE RGB keyboards (0x1B1C, 0xFFC2)
+        { vendorId: RAZER_VID },                                  // Razer Huntsman / BlackWidow (0x1532)
+        { usagePage: 0xff60, usage: 0x61 },                       // VIA / Vial / QMK / Keychron Raw HID
+        { vendorId: 0x31e3, usagePage: 0xff54 },                  // Wooting Hall-effect
+        { vendorId: 0x03eb, usagePage: 0xff54 },                  // Wooting legacy
       ],
     });
 
@@ -388,10 +421,11 @@ export class SteelSeriesHidDriver {
       return null;
     }
 
-    // Prefer exact SteelSeries 0xFFC0, then ROYUAN 0xFFFF, then VIA 0xFF60, then any vendor >= 0xFF00
+    // Prefer exact SteelSeries 0xFFC0, ROYUAN 0xFFFF, Corsair 0xFFC2, VIA 0xFF60, then any vendor >= 0xFF00
     const preferred =
       devices.find((d) => d.collections.some((c) => c.usagePage === 0xffc0)) ||
       devices.find((d) => d.vendorId === ROYUAN_VID && d.collections.some((c) => c.usagePage === ROYUAN_USAGE_PAGE)) ||
+      devices.find((d) => d.vendorId === CORSAIR_VID && d.collections.some((c) => c.usagePage === CORSAIR_USAGE_PAGE)) ||
       devices.find((d) => d.collections.some((c) => c.usagePage === 0xff60)) ||
       devices.find((d) => d.collections.some((c) => c.usagePage >= 0xff00)) ||
       devices[0];
@@ -407,18 +441,21 @@ export class SteelSeriesHidDriver {
     const hasVia = preferred.collections.some((c) => c.usagePage === 0xff60);
     const hasSs = preferred.vendorId === STEELSERIES_VID || preferred.collections.some((c) => c.usagePage === 0xffc0);
     const hasRoyuan = preferred.vendorId === ROYUAN_VID && preferred.collections.some((c) => c.usagePage === ROYUAN_USAGE_PAGE);
+    const hasCorsair = preferred.vendorId === CORSAIR_VID;
     const hasRazer = preferred.vendorId === RAZER_VID;
     const hasWooting = preferred.vendorId === 0x31e3 || preferred.vendorId === 0x03eb;
-    this.activeDriver = hasSs ? 'steelseries' : hasRoyuan ? 'royuan' : hasRazer ? 'razer' : hasVia ? 'via' : hasWooting ? 'wooting' : 'steelseries';
+    this.activeDriver = hasSs ? 'steelseries' : hasRoyuan ? 'royuan' : hasCorsair ? 'corsair' : hasRazer ? 'razer' : hasVia ? 'via' : hasWooting ? 'wooting' : 'steelseries';
+    this.corsairInitialized = false;
 
     const vendorCol =
       preferred.collections.find((c) => c.usagePage === 0xffc0) ||
       preferred.collections.find((c) => c.usagePage === ROYUAN_USAGE_PAGE) ||
+      preferred.collections.find((c) => c.usagePage === CORSAIR_USAGE_PAGE) ||
       preferred.collections.find((c) => c.usagePage === 0xff60) ||
       preferred.collections.find((c) => c.usagePage >= 0xff00);
 
     if (vendorCol) {
-      if (this.activeDriver === 'via') {
+      if (this.activeDriver === 'via' || this.activeDriver === 'corsair') {
         this.reportId = (vendorCol.outputReports && vendorCol.outputReports[0]?.reportId) || 0x00;
         this.useFeatureReport = false;
       } else if (vendorCol.featureReports && vendorCol.featureReports.length > 0) {
@@ -430,14 +467,19 @@ export class SteelSeriesHidDriver {
       }
     }
 
-    const pidHex = `0x${preferred.productId.toString(16).padStart(4, '0').toUpperCase()}`;
-    const vidHex = `0x${preferred.vendorId.toString(16).padStart(4, '0').toUpperCase()}`;
+    const pid4 = preferred.productId.toString(16).padStart(4, '0').toUpperCase();
+    const vid4 = preferred.vendorId.toString(16).padStart(4, '0').toUpperCase();
+    const pidHex = `0x${pid4}`;
+    const vidHex = `0x${vid4}`;
+    const catalogEntry = DEVICE_CATALOG[`${vid4}:${pid4}`] || null;
     const known = preferred.vendorId === STEELSERIES_VID ? KNOWN_PIDS[preferred.productId] : null;
-    const status = preferred.vendorId === STEELSERIES_VID && preferred.productId === 0x161e ? 'verified' : 'untested';
+    const status = catalogEntry ? catalogEntry.status : (preferred.vendorId === STEELSERIES_VID && preferred.productId === 0x161e ? 'verified' : 'untested');
     this.activeDeviceMeta = {
-      displayName: known ? `SteelSeries ${known.name}` : (preferred.productName || 'USB Keyboard'),
-      productName: preferred.productName || 'USB Keyboard',
-      vidPid: `${vidHex}:${pidHex}`,
+      displayName: catalogEntry ? catalogEntry.name : (known ? `SteelSeries ${known.name}` : (preferred.productName || 'USB Keyboard')),
+      productName: preferred.productName || catalogEntry?.name || 'USB Keyboard',
+      vendorId: preferred.vendorId,
+      productId: preferred.productId,
+      vidPid: `${vid4}:${pid4}`,
       driver: this.activeDriver,
       status,
       usagePageHex: vendorCol ? `0x${vendorCol.usagePage.toString(16).toUpperCase()}` : '0x0000',
@@ -456,7 +498,7 @@ export class SteelSeriesHidDriver {
     this.emit();
     return {
       device: preferred,
-      detectedModelId: known ? known.modelId : null,
+      detectedModelId: catalogEntry?.modelId || (known ? known.modelId : null),
       productName: this.activeDeviceMeta.displayName,
       driver: this.activeDriver,
       status,
@@ -598,6 +640,29 @@ export class SteelSeriesHidDriver {
   buildActuationPackets(modelId, profile, liveColorMap = null, baseBlob = null) {
     const omniKeys = getOmniKeys(modelId);
     const packets = [];
+    // Corsair CUE (VID 0x1B1C, UsagePage 0xFFC2) 64B Output Report RGB & onboard hardware FX path
+    if (this.isConnected && this.activeDriver === 'corsair') {
+      const pid = this.bridgeDevice?.productId || this.device?.productId || 0x1b2d;
+      const packets = buildCorsairFlashPackets(profile, liveColorMap, {
+        pid,
+        isIso: this.corsairIsIso,
+      });
+      this.log('info', `Flashing Corsair profile "${profile.name}" (${packets.length} Output frames via ${modeLabel})...`);
+      for (const pkt of packets) {
+        await this.sendRawPacket(pkt.data, pkt.label, {
+          forceFeature: false,
+          targetLength: 65,
+          silent: pkt.silent,
+        });
+        if (pkt.delayAfterMs) {
+          await new Promise((r) => setTimeout(r, pkt.delayAfterMs));
+        }
+      }
+      this.corsairInitialized = !['wave', 'breathe', 'orange_pulse'].includes(profile.rgb?.mode);
+      this.log('info', `Corsair profile "${profile.name}" applied via ${modeLabel}.`);
+      return { packetCount: packets.length, simulated: false, modeLabel };
+    }
+
     const slotIndex = Math.max(0, Math.min(4, profile.slot || 0));
     const slotByte = (0x80 + slotIndex) & 0xff;
 
@@ -788,10 +853,18 @@ export class SteelSeriesHidDriver {
         this.log('warn', `Bridge HID write failed: ${msg}`);
         throw new Error(msg);
       }
+      let bridgeReply = null;
       if (options.readReply && data.message) {
         this.log('rx', `${label} -> ${data.message}`);
+        const rxIdx = data.message.indexOf('RX: ');
+        if (rxIdx >= 0) {
+          const hexTokens = data.message.slice(rxIdx + 4).trim().split(/\s+/).filter((t) => /^[0-9A-Fa-f]{2}$/.test(t));
+          if (hexTokens.length > 0) {
+            bridgeReply = new Uint8Array(hexTokens.map((t) => parseInt(t, 16)));
+          }
+        }
       }
-      return { simulated: false };
+      return { simulated: false, reply: bridgeReply };
     }
 
     try {
@@ -832,14 +905,15 @@ export class SteelSeriesHidDriver {
         await this.device.sendReport(this.reportId, sendBuf);
       }
 
+      let reply = null;
       if (replyPromise) {
-        const reply = await replyPromise;
+        reply = await replyPromise;
         if (!reply && !options.silent) {
           this.log('warn', `${label} -> (no inputreport ACK within 350ms)`);
         }
       }
 
-      return { simulated: false };
+      return { simulated: false, reply };
     } catch (err) {
       this.log('warn', `WebHID write failed (${err.message}). Try closing other keyboard software or using OpenKeyboard Bridge.`);
       throw err;
@@ -933,6 +1007,28 @@ export class SteelSeriesHidDriver {
         targetLength: 91,
         silent,
       });
+    }
+    if (this.activeDriver === 'corsair') {
+      const pid = this.bridgeDevice?.productId || this.device?.productId || 0x1b2d;
+      const packets = buildCorsairDirectRgbPackets(profile, liveColorMap, {
+        pid,
+        isIso: this.corsairIsIso,
+        includeInit: !this.corsairInitialized || !silent,
+        silent,
+      });
+      let lastRes = { simulated: !this.isConnected };
+      for (const pkt of packets) {
+        lastRes = await this.sendRawPacket(pkt.data, pkt.label, {
+          forceFeature: false,
+          targetLength: 65,
+          silent: pkt.silent ?? silent,
+        });
+        if (!silent && pkt.delayAfterMs) {
+          await new Promise((r) => setTimeout(r, pkt.delayAfterMs));
+        }
+      }
+      this.corsairInitialized = true;
+      return lastRes;
     }
     const pkt = this.buildRgbFeaturePacket(modelId, profile, liveColorMap);
     return this.sendRawPacket(pkt.data, pkt.label, {
@@ -1030,6 +1126,29 @@ export class SteelSeriesHidDriver {
         }
       }
       this.log('info', `Razer profile "${profile.name}" applied via ${modeLabel}.`);
+      return { packetCount: packets.length, simulated: false, modeLabel };
+    }
+
+    // Corsair CUE (VID 0x1B1C, UsagePage 0xFFC2) 64B Output Report RGB & onboard hardware FX path
+    if (this.isConnected && this.activeDriver === 'corsair') {
+      const pid = this.bridgeDevice?.productId || this.device?.productId || 0x1b2d;
+      const packets = buildCorsairFlashPackets(profile, liveColorMap, {
+        pid,
+        isIso: this.corsairIsIso,
+      });
+      this.log('info', `Flashing Corsair profile "${profile.name}" (${packets.length} Output frames via ${modeLabel})...`);
+      for (const pkt of packets) {
+        await this.sendRawPacket(pkt.data, pkt.label, {
+          forceFeature: false,
+          targetLength: 65,
+          silent: pkt.silent,
+        });
+        if (pkt.delayAfterMs) {
+          await new Promise((r) => setTimeout(r, pkt.delayAfterMs));
+        }
+      }
+      this.corsairInitialized = !['wave', 'breathe', 'orange_pulse'].includes(profile.rgb?.mode);
+      this.log('info', `Corsair profile "${profile.name}" applied via ${modeLabel}.`);
       return { packetCount: packets.length, simulated: false, modeLabel };
     }
 

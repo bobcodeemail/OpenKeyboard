@@ -16,6 +16,7 @@ export const GITHUB_REPO = 'bobcodeemail/OpenKeyboard';
 export const VENDOR_NAMES = {
   0x1038: 'SteelSeries',
   0x1532: 'Razer',
+  0x1b1c: 'Corsair',
   0x3434: 'Keychron',
   0x31e3: 'Wooting',
   0x03eb: 'Wooting / Atmel',
@@ -193,6 +194,120 @@ export const DEVICE_CATALOG = {
     status: 'untested',
     capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: false },
   },
+
+  // ---- Corsair CUE RGB Keyboard Family (VID 0x1B1C, UsagePage 0xFFC2) ----
+  '1B1C:1B2D': {
+    name: 'Corsair K95 RGB Platinum',
+    driver: 'corsair',
+    modelId: 'corsair_k95_platinum',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: true },
+  },
+  '1B1C:1B82': {
+    name: 'Corsair K95 RGB Platinum SE',
+    driver: 'corsair',
+    modelId: 'corsair_k95_platinum',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: true },
+  },
+  '1B1C:1B11': {
+    name: 'Corsair K95 RGB',
+    driver: 'corsair',
+    modelId: 'corsair_k95_platinum',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: true },
+  },
+  '1B1C:1B49': {
+    name: 'Corsair K70 RGB MK.2',
+    driver: 'corsair',
+    modelId: 'corsair_full',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: true },
+  },
+  '1B1C:1B6B': {
+    name: 'Corsair K70 RGB MK.2 SE',
+    driver: 'corsair',
+    modelId: 'corsair_full',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: true },
+  },
+  '1B1C:1B55': {
+    name: 'Corsair K70 RGB MK.2 Low Profile',
+    driver: 'corsair',
+    modelId: 'corsair_full',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: true },
+  },
+  '1B1C:1B38': {
+    name: 'Corsair K70 RGB Rapidfire',
+    driver: 'corsair',
+    modelId: 'corsair_full',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: true },
+  },
+  '1B1C:1B33': {
+    name: 'Corsair K70 LUX RGB',
+    driver: 'corsair',
+    modelId: 'corsair_full',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: true },
+  },
+  '1B1C:1B13': {
+    name: 'Corsair K70 RGB',
+    driver: 'corsair',
+    modelId: 'corsair_full',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: true },
+  },
+  '1B1C:1B4F': {
+    name: 'Corsair K68 RGB',
+    driver: 'corsair',
+    modelId: 'corsair_full',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: true },
+  },
+  '1B1C:1B17': {
+    name: 'Corsair K65 RGB',
+    driver: 'corsair',
+    modelId: 'corsair_tkl',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: true },
+  },
+  '1B1C:1B37': {
+    name: 'Corsair K65 LUX RGB',
+    driver: 'corsair',
+    modelId: 'corsair_tkl',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: true },
+  },
+  '1B1C:1B39': {
+    name: 'Corsair K65 RGB Rapidfire',
+    driver: 'corsair',
+    modelId: 'corsair_tkl',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: true },
+  },
+  '1B1C:1B20': {
+    name: 'Corsair Strafe RGB',
+    driver: 'corsair',
+    modelId: 'corsair_full',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: true },
+  },
+  '1B1C:1B48': {
+    name: 'Corsair Strafe RGB MK.2',
+    driver: 'corsair',
+    modelId: 'corsair_full',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: true },
+  },
+  '1B1C:1B3D': {
+    name: 'Corsair K55 RGB',
+    driver: 'corsair',
+    modelId: 'corsair_full',
+    status: 'untested',
+    capabilities: { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: true },
+  },
 };
 
 export function toHex4(n) {
@@ -218,6 +333,10 @@ export function classifyHidInterface(dev) {
   const isRazerControl =
     dev.vendorId === 0x1532 &&
     (dev.featureReportLength >= 90 || dev.usagePage >= 0xff00);
+  const isCorsairControl =
+    dev.vendorId === 0x1b1c &&
+    dev.usagePage === 0xffc2 &&
+    dev.outputReportLength >= 64;
   const isWootingControl =
     (dev.vendorId === 0x31e3 || dev.vendorId === 0x03eb) &&
     (dev.usagePage === 0xff55 || dev.usagePage === 0xff54 || dev.usagePage === 0xff00);
@@ -248,6 +367,9 @@ export function classifyHidInterface(dev) {
   } else if (!driver && isRazerControl) {
     driver = 'razer';
     capabilities = { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: false };
+  } else if (!driver && isCorsairControl) {
+    driver = 'corsair';
+    capabilities = { actuation: false, rapidTrigger: false, socd: false, rgb: true, keymap: false, onboardProfiles: true };
   } else if (!driver && isWootingControl) {
     driver = 'wooting';
     capabilities = { actuation: true, rapidTrigger: true, socd: true, rgb: true, keymap: true, onboardProfiles: true };
@@ -257,6 +379,7 @@ export function classifyHidInterface(dev) {
   let score = 0;
   if (isSteelSeriesControl) score += 120;
   if (isViaRawHid) score += 115;
+  if (isCorsairControl) score += 113;
   if (isRoyuanControl) score += 112;
   if (isRazerControl) score += 111;
   if (isWootingControl) score += 110;
@@ -304,11 +427,11 @@ export function groupSupportedKeyboards(rawDevices) {
   for (const group of byVidPid.values()) {
     const hasDriver = group.some((d) => Boolean(d.driver));
     const hasStdKb = group.some((d) => d.isStdKeyboard);
-    const hasKnownName = group.some((d) => /apex|wooting|keychron|nuphy|akko|monsgeek|attack\s*shark|razer|huntsman|blackwidow|x68|x65|x85|k85|k86|r82|r85|qmk|via|vial|keyboard/i.test(d.productName || ''));
+    const hasKnownName = group.some((d) => /apex|wooting|keychron|nuphy|akko|monsgeek|attack\s*shark|razer|huntsman|blackwidow|corsair|k95|k70|k65|k68|k55|strafe|x68|x65|x85|k85|k86|r82|r85|qmk|via|vial|keyboard/i.test(d.productName || ''));
 
-    // Exclude headsets/mice (e.g. SteelSeries Arctis 7 has no keyboard collection and isn't in catalog)
+    // Exclude headsets/mice (e.g. SteelSeries Arctis 7 or Corsair mice/headset stands have no keyboard collection and aren't in catalog)
     if (!hasDriver && !(hasStdKb && hasKnownName)) continue;
-    if (group[0].vendorId === 0x1038 && !hasStdKb && !DEVICE_CATALOG[group[0].vidPid]) continue;
+    if ((group[0].vendorId === 0x1038 || group[0].vendorId === 0x1b1c) && !hasStdKb && !DEVICE_CATALOG[group[0].vidPid]) continue;
 
     const ranked = group.slice().sort((a, b) => b.score - a.score);
     const best = ranked[0];

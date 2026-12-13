@@ -164,6 +164,14 @@ if ($razerJs.Contains("new Uint8Array(90)") -and $razerJs.Contains("buf[88] = cr
     Fail "Razer driver missing required 90B/CRC invariants"
 }
 
+$corsairJs = Get-Content (Join-Path $Root "src\drivers\corsairDriver.js") -Raw
+$regJs = Get-Content (Join-Path $Root "src\drivers\registry.js") -Raw
+if ($corsairJs.Contains("0x1b1c") -and $corsairJs.Contains("0xffc2") -and $corsairJs.Contains("0x28") -and $regJs.Contains("'1B1C:1B2D'")) {
+    Pass "Corsair CUE driver invariants verified (0x1B1C:1B2D K95 Platinum, 0xFFC2 64B Output, 0x28 24-bit RGB)"
+} else {
+    Fail "Corsair driver missing required 0x1B1C/0xFFC2/1B2D invariants"
+}
+
 Write-Host ""
 if ($FailCount -gt 0) {
     Write-Host "FAILED: $FailCount check(s) failed!" -ForegroundColor Red

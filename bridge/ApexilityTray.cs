@@ -115,6 +115,9 @@ namespace OpenKeyboard
         private static extern bool WriteFile(SafeFileHandle hFile, byte[] lpBuffer, uint nNumberOfBytesToWrite, out uint lpNumberOfBytesWritten, IntPtr lpOverlapped);
 
         [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool WriteFile(SafeFileHandle hFile, byte[] lpBuffer, uint nNumberOfBytesToWrite, out uint lpNumberOfBytesWritten, ref OVERLAPPED lpOverlapped);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool ReadFile(SafeFileHandle hFile, byte[] lpBuffer, uint nNumberOfBytesToRead, out uint lpNumberOfBytesRead, ref OVERLAPPED lpOverlapped);
 
         [DllImport("kernel32.dll", SetLastError = true)]
@@ -358,7 +361,7 @@ namespace OpenKeyboard
                                 featureReportLength = featLen
                             };
                             results.Add(info);
-                            if (usagePage == 0xFFC0 && !string.IsNullOrEmpty(info.productName))
+                            if ((usagePage == 0xFFC0 || usagePage == 0xFFC2 || usagePage == 0xFFFF || usagePage == 0xFF60 || usagePage == 0xFF54) && !string.IsNullOrEmpty(info.productName))
                             {
                                 LastDeviceName = info.productName;
                                 NotifyStatus();
@@ -538,12 +541,36 @@ namespace OpenKeyboard
                 {
                     if (HidD_SetOutputReport(handle, report, (uint)report.Length))
                         status = "SetOutputReport sent (" + report.Length + " bytes)";
-                    else
+                    else if (!readReply)
                     {
                         uint written = 0;
                         if (!WriteFile(handle, report, (uint)report.Length, out written, IntPtr.Zero))
                             throw new Exception("SetOutputReport/WriteFile failed (Win32 error " + Marshal.GetLastWin32Error() + ").");
                         status = "WriteFile OutputReport sent (" + written + " bytes)";
+                    }
+                    else
+                    {
+                        IntPtr wev = CreateEvent(IntPtr.Zero, true, false, null);
+                        try
+                        {
+                            var wov = new OVERLAPPED();
+                            wov.hEvent = wev;
+                            uint written = 0;
+                            bool wok = WriteFile(handle, report, (uint)report.Length, out written, ref wov);
+                            if (!wok)
+                            {
+                                if (WaitForSingleObject(wev, 350) == 0)
+                                {
+                                    GetOverlappedResult(handle, ref wov, out written, false);
+                                    wok = true;
+                                }
+                                else CancelIo(handle);
+                            }
+                            if (!wok)
+                                throw new Exception("Overlapped WriteFile failed (Win32 error " + Marshal.GetLastWin32Error() + ").");
+                            status = "WriteFile OutputReport sent (" + written + " bytes)";
+                        }
+                        finally { if (wev != IntPtr.Zero) CloseHandle(wev); }
                     }
                 }
 
@@ -569,7 +596,7 @@ namespace OpenKeyboard
                         if (ok && readBytes > 0)
                         {
                             var sb = new StringBuilder();
-                            int max = (int)Math.Min(readBytes, 16u);
+                            int max = (int)Math.Min(readBytes, 32u);
                             for (int i = 0; i < max; i++) { if (i > 0) sb.Append(' '); sb.Append(inBuf[i].ToString("X2")); }
                             status += " | RX: " + sb.ToString();
                         }
@@ -1491,8 +1518,8 @@ namespace OpenKeyboard
                     return;
                 }
 
-                // Background initial device scan for tray label
-                ThreadPool.QueueUserWorkItem(_ => { try { NativeHid.EnumerateDevices(0x1038); } catch { } });
+                // Background initial device scan for tray label (all supported USB brands)
+                ThreadPool.QueueUserWorkItem(_ => { try { NativeHid.EnumerateDevices(0); } catch { } });
 
                 NotifyIcon tray = null;
                 TrayPopupForm popup = null;
